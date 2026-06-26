@@ -1,4 +1,9 @@
-import { Icon, IconProps } from '@chakra-ui/react';
+import { Icon, IconProps } from '@chakra-ui/react'
+import { Pencil } from 'lucide-react'
+
+export function LogoIcon(props: IconProps) {
+  return <Icon as={Pencil} {...props} />
+}
 
 export function SidebarIcon(props: IconProps) {
   return (
@@ -96,3 +101,4 @@ export function UpgradeIcon(props: IconProps) {
     </Icon>
   );
 }
+

@@ -1,89 +1,103 @@
-import { Button } from '@/components/ui/button';
-import {
-  MenuContent,
-  MenuItem,
-  MenuRoot,
-  MenuSeparator,
-  MenuTrigger,
-} from '@/components/ui/menu';
-import { Box, Circle, HStack, Stack, Text } from '@chakra-ui/react';
-import {
-  ChatGPTMenuIcon,
-  ChatGPTPlusIcon,
-  CheckIcon,
-  MenuIcon,
-  TemporaryChatIcon,
-} from './icons/other-icons';
-import { Switch } from './components/ui/switch';
+import { Button, useBreakpointValue } from '@chakra-ui/react';
+import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '@/components/ui/menu';
+import { ChevronDown, GraduationCap, BookOpen, Check, CheckSquare } from 'lucide-react';
 
-interface MenuItemDetailProps {
-  icon: React.ReactElement;
-  title: string;
-  description?: string;
-  element: React.ReactElement;
-}
+const CURRICULUM = {
+  'Grade 6': ['Mathematics', 'English', 'Kiswahili'],
+  'Grade 7': ['Mathematics', 'Science', 'Social Studies'],
+  'Grade 8': ['Mathematics', 'Science', 'Social Studies'],
+};
 
-function MenuItemDetail(props: MenuItemDetailProps) {
-  const { icon, title, description, element, ...rest } = props;
-  return (
-    <HStack w='100%' {...rest}>
-      <Circle size='8' bg='bg.muted'>
-        {icon}
-      </Circle>
-      <Stack gap='0' flex='1'>
-        <Text>{title}</Text>
-        <Text fontSize='xs' color='fg.muted'>
-          {description}
-        </Text>
-      </Stack>
-      <Box>{element}</Box>
-    </HStack>
-  );
-}
+const gradeShort = (grade: string) => grade.replace('Grade ', 'G');
+const subjectShort = (subject: string) => subject.slice(0, 3).toUpperCase();
+const modeShort = (mode: string) => (mode === 'Learning' ? 'Learn' : 'Test');
 
-export const ChatGPTMenu = () => {
+export const GradeMenu = ({ grade, setGrade, setSubject }: any) => {
+  const label = useBreakpointValue({ base: gradeShort(grade), md: grade });
+
   return (
     <MenuRoot>
       <MenuTrigger asChild>
         <Button
-          variant='ghost'
-          fontSize='lg'
-          fontWeight='bold'
-          color='fg.muted'
+          variant='outline'
+          size={{ base: 'xs', md: 'sm' }}
+          borderRadius='full'
+          gap={1}
+          minW='0'
+          px={{ base: 2, md: 3 }}
         >
-          Chat GPT <MenuIcon />
+          <GraduationCap size={14} /> {label} <ChevronDown size={12} />
         </Button>
       </MenuTrigger>
-      <MenuContent minW='320px' borderRadius='2xl'>
-        <MenuItem value='chatgpt-plus' py='2'>
-          <MenuItemDetail
-            title='ChatGPT Plus'
-            icon={<ChatGPTPlusIcon />}
-            description='Our smartest model & more'
-            element={
-              <Button variant='outline' size='xs' borderRadius='full'>
-                Upgrade
-              </Button>
-            }
-          />
-        </MenuItem>
+      <MenuContent>
+        {Object.keys(CURRICULUM).map((g) => (
+          <MenuItem
+            value={g}
+            key={g}
+            onClick={() => {
+              setGrade(g);
+              setSubject(CURRICULUM[g as keyof typeof CURRICULUM][0]);
+            }}
+          >
+            {g} {grade === g && <Check size={14} style={{ marginLeft: 'auto' }} />}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </MenuRoot>
+  );
+};
 
-        <MenuItem value='chatgpt' py='2'>
-          <MenuItemDetail
-            title='ChatGPT'
-            icon={<ChatGPTMenuIcon />}
-            description='Great for everyday tasks'
-            element={<CheckIcon fontSize='lg' />}
-          />
-        </MenuItem>
+export const SubjectMenu = ({ grade, subject, setSubject }: any) => {
+  const label = useBreakpointValue({ base: subjectShort(subject), md: subject });
 
-        <MenuSeparator />
-        <MenuItem value='temporary-chat' py='2'>
-          <MenuItemDetail
-            title='Temporary chat'
-            icon={<TemporaryChatIcon />}
-            element={<Switch size='sm' />}
-          />
+  return (
+    <MenuRoot>
+      <MenuTrigger asChild>
+        <Button
+          variant='outline'
+          size={{ base: 'xs', md: 'sm' }}
+          borderRadius='full'
+          gap={1}
+          minW='0'
+          px={{ base: 2, md: 3 }}
+        >
+          <BookOpen size={14} /> {label} <ChevronDown size={12} />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        {CURRICULUM[grade as keyof typeof CURRICULUM].map((s: string) => (
+          <MenuItem value={s} key={s} onClick={() => setSubject(s)}>
+            {s} {subject === s && <Check size={14} style={{ marginLeft: 'auto' }} />}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </MenuRoot>
+  );
+};
+
+export const ModeMenu = ({ mode, setMode }: any) => {
+  const label = useBreakpointValue({ base: modeShort(mode), md: mode });
+
+  return (
+    <MenuRoot>
+      <MenuTrigger asChild>
+        <Button
+          variant='outline'
+          size={{ base: 'xs', md: 'sm' }}
+          borderRadius='full'
+          gap={1}
+          minW='0'
+          px={{ base: 2, md: 3 }}
+        >
+          <CheckSquare size={14} /> {label} <ChevronDown size={12} />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuItem value='Learning' onClick={() => setMode('Learning')}>
+          Learning {mode === 'Learning' && <Check size={14} style={{ marginLeft: 'auto' }} />}
+        </MenuItem>
+        <MenuItem value='Testing' onClick={() => setMode('Testing')}>
+          Testing {mode === 'Testing' && <Check size={14} style={{ marginLeft: 'auto' }} />}
         </MenuItem>
       </MenuContent>
     </MenuRoot>
