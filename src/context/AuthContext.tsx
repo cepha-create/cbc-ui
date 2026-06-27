@@ -1,6 +1,4 @@
 // src/context/AuthContext.tsx
-// Only exports the AuthProvider component — fixes Fast Refresh
-
 import {
   createContext,
   useEffect,
@@ -8,6 +6,8 @@ import {
   type ReactNode,
 } from 'react';
 import { isLoggedIn, clearSession, getAccessToken, getDeviceId } from '../lib/auth';
+
+const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
 export interface User {
   user_id: string;
@@ -23,7 +23,6 @@ export interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Persist user to sessionStorage so it survives re-renders without an API call
 function loadUserFromStorage(): User | null {
   try {
     const raw = sessionStorage.getItem('auth_user');
@@ -56,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    fetch('/api/v1/auth/me', {
+    fetch(`${API_BASE}/api/v1/auth/me`, {
       headers: {
         'Authorization': `Bearer ${getAccessToken()}`,
         'X-Device-Id':   getDeviceId(),

@@ -29,6 +29,8 @@ export function Login() {
   const navigate = useNavigate();
   const { setUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const API_BASE = import.meta.env.VITE_API_URL ?? '';
+
 
   const {
     register,
@@ -39,7 +41,7 @@ export function Login() {
 
   const onSubmit = async (data: LoginFields) => {
     try {
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
