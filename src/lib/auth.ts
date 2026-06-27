@@ -7,9 +7,11 @@ const KEYS = {
   device_id:     'device_id',
 } as const;
 
+// Base URL — empty string in dev (Vite proxy handles it),
+// full backend URL in production via VITE_API_URL env var.
+const API_BASE = import.meta.env.VITE_API_URL ?? '';
+
 // ── Device ID ────────────────────────────────────────────────────────────────
-// Generated once per browser, never cleared (survives logout so the same
-// device keeps the same ID when the user logs back in).
 export function getDeviceId(): string {
   let id = localStorage.getItem(KEYS.device_id);
   if (!id) {
@@ -23,8 +25,8 @@ export function getDeviceId(): string {
 export interface AuthData {
   access_token:  string;
   refresh_token: string;
-  expires_at?:   number;   // unix seconds  (preferred)
-  expires_in?:   number;   // seconds from now (fallback)
+  expires_at?:   number;
+  expires_in?:   number;
   user_id:       string;
 }
 
@@ -37,7 +39,6 @@ export function saveSession(data: AuthData): void {
 }
 
 export function clearSession(): void {
-  // Keep device_id so the same browser keeps its identity after re-login
   localStorage.removeItem(KEYS.access_token);
   localStorage.removeItem(KEYS.refresh_token);
   localStorage.removeItem(KEYS.expires_at);
@@ -53,12 +54,11 @@ export function isLoggedIn(): boolean {
 
 function isTokenExpiringSoon(): boolean {
   const expiresAt = parseInt(localStorage.getItem(KEYS.expires_at) ?? '0', 10);
-  const nowPlus60 = Math.floor(Date.now() / 1000) + 60; // refresh 60 s before expiry
+  const nowPlus60 = Math.floor(Date.now() / 1000) + 60;
   return nowPlus60 >= expiresAt;
 }
 
 // ── Silent refresh ────────────────────────────────────────────────────────────
-// Only one refresh runs at a time even if multiple requests fire concurrently.
 let refreshPromise: Promise<string> | null = null;
 
 async function refreshTokens(): Promise<string> {
@@ -70,30 +70,21 @@ async function refreshTokens(): Promise<string> {
 
     let res: Response;
     try {
-      res = await fetch('/api/v1/auth/refresh', {
+      res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ refresh_token, device_id: getDeviceId() }),
       });
     } catch (networkErr) {
-      // Network failure (no internet, backend restarting, etc.) —
-      // do NOT clear the session. The user is still "logged in" as far as
-      // we know; we just can't reach the server right now. Let the caller
-      // handle the failure and retry on the next request.
       throw new Error('Network error during refresh — will retry');
     }
 
     if (!res.ok) {
-      // Only clear the session and force re-login on a definitive auth
-      // rejection (401/403) — these mean the refresh token is genuinely
-      // invalid or revoked, not a transient server issue.
       if (res.status === 401 || res.status === 403) {
         clearSession();
         window.location.href = '/login';
         throw new Error('Session expired');
       }
-      // For 5xx or other errors, throw without clearing — same as network
-      // failure: we don't know if the token is actually invalid yet.
       throw new Error(`Refresh failed with status ${res.status}`);
     }
 
@@ -110,12 +101,10 @@ async function refreshTokens(): Promise<string> {
 }
 
 // ── apiFetch ──────────────────────────────────────────────────────────────────
-// Use this instead of fetch() for every protected API call.
 export async function apiFetch(
   url: string,
   options: RequestInit = {},
 ): Promise<Response> {
-  // Proactively refresh if token is about to expire
   if (isTokenExpiringSoon()) {
     await refreshTokens();
   }
@@ -127,16 +116,15 @@ export async function apiFetch(
     'X-Device-Id':  getDeviceId(),
   });
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(API_BASE + url, { ...options, headers });
 
-  // Token rejected mid-flight — try one silent refresh then retry
   if (response.status === 401) {
     try {
       const newToken = await refreshTokens();
       headers.set('Authorization', `Bearer ${newToken}`);
-      return fetch(url, { ...options, headers });
+      return fetch(API_BASE + url, { ...options, headers });
     } catch {
-      return response; // refresh failed; caller gets the 401
+      return response;
     }
   }
 
@@ -147,13 +135,13 @@ export async function apiFetch(
 export async function logout(): Promise<void> {
   const token = getAccessToken();
   if (token) {
-    await fetch('/api/v1/auth/logout', {
+    await fetch(`${API_BASE}/api/v1/auth/logout`, {
       method:  'POST',
       headers: {
         Authorization: `Bearer ${token}`,
         'X-Device-Id': getDeviceId(),
       },
-    }).catch(() => {}); // best-effort; clear locally regardless
+    }).catch(() => {});
   }
   clearSession();
   window.location.href = '/login';
