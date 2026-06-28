@@ -11,7 +11,7 @@ import {
   Flex,
   Spinner,
 } from '@chakra-ui/react';
-
+import { keyframes } from '@emotion/react';
 import { InputGroup } from './components/ui/input-group';
 import { EnterIcon } from './icons/other-icons';
 import { LogoIcon } from './icons/sidebar-icons';
@@ -20,7 +20,6 @@ import { useState, useRef, useEffect } from 'react';
 import type { Message } from './App';
 import { ImageLightbox } from './ImageLightbox';
 import { MarkdownMessage } from './MarkdownMessage';
-import { MwalimuSpinner } from './components/MwalimuSpinner';
 
 interface Props {
   messages: Message[];
@@ -36,6 +35,31 @@ const TIPS = [
   'Summarise what you have learned by asking "Give me a summary of everything we covered today".',
   'Ask "What are common mistakes students make with [topic]?" to avoid errors before your exam.',
 ];
+
+const bounce = keyframes`
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40%           { transform: scale(1);   opacity: 1;   }
+`;
+
+function TypingDots() {
+  return (
+    <HStack gap='1' py='1'>
+      {[0, 1, 2].map(i => (
+        <Box
+          key={i}
+          w='6px'
+          h='6px'
+          borderRadius='full'
+          bg='fg.muted'
+          css={{
+            animation: `${bounce} 1.4s infinite ease-in-out`,
+            animationDelay: `${i * 0.16}s`,
+          }}
+        />
+      ))}
+    </HStack>
+  );
+}
 
 function TipsPanel({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0);
@@ -193,8 +217,6 @@ export function MiddleSection({ messages, onSend, loading }: Props) {
           bg='bg.panel'
         >
           <Box flex='1' position='relative' overflow='hidden'>
-
-            {/* Full-panel overlay spinner — original Chakra spinner kept here */}
             {loading && (
               <Center position='absolute' inset={0} bg='bg.panel' zIndex={10}>
                 <Spinner size='lg' color='teal.500' />
@@ -218,30 +240,14 @@ export function MiddleSection({ messages, onSend, loading }: Props) {
                   {messages.map(m => (
                     <VStack key={m.id} align='stretch' gap='3'>
                       <Flex justify='flex-end'>
-                        <Box
-                          bg='teal.500'
-                          color='white'
-                          px='4'
-                          py='2'
-                          borderRadius='2xl'
-                          maxW='80%'
-                          fontSize='sm'
-                        >
+                        <Box bg='teal.500' color='white' px='4' py='2' borderRadius='2xl' maxW='80%' fontSize='sm'>
                           {m.user_prompt}
                         </Box>
                       </Flex>
                       <Flex justify='flex-start'>
-                        {/* Lighter bg in dark mode for assistant bubble */}
-                        <Box
-                          bg={{ base: 'gray.100', _dark: 'gray.700' }}
-                          px='4'
-                          py='2'
-                          borderRadius='2xl'
-                          maxW='80%'
-                          fontSize='sm'
-                        >
+                        <Box bg='bg.muted' px='4' py='2' borderRadius='2xl' maxW='80%' fontSize='sm'>
                           {m.answer === null ? (
-                            <MwalimuSpinner />
+                            <TypingDots />
                           ) : m.error ? (
                             <Text color='red.500' fontWeight='medium'>{m.answer}</Text>
                           ) : (
