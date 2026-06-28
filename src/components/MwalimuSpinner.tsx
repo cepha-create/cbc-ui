@@ -4,57 +4,37 @@ import { useEffect, useState } from 'react';
 
 const brainBob = keyframes`
   0%, 100% { transform: translateY(0); }
-  50%       { transform: translateY(-3px); }
+  50%       { transform: translateY(-2px); }
 `;
 const dotBounce = keyframes`
   0%, 80%, 100% { transform: scale(0.6); opacity: 0.35; }
   40%           { transform: scale(1);   opacity: 1;    }
 `;
-const fadeIn = keyframes`
-  from { opacity: 0; }
-  to   { opacity: 1; }
-`;
 
-const TAGLINES = [
-  'Thinking...',
-  'Almost there...',
-  'On it...',
-  'Loading your answer...',
-];
+const TAGLINES = ['Thinking...', 'Almost there...', 'On it...', 'Loading your answer...'];
 
 export function MwalimuSpinner() {
   const [tagIndex, setTagIndex] = useState(0);
-
   useEffect(() => {
     const id = setInterval(() => setTagIndex(i => (i + 1) % TAGLINES.length), 2000);
     return () => clearInterval(id);
   }, []);
 
   return (
-    <Flex
-      direction='column'
-      align='center'
-      justify='center'
-      gap='3'
-      py='6'
-      role='status'
-      aria-label='Loading response'
-      css={{ animation: `${fadeIn} 0.3s ease` }}
-    >
+    <Flex align='center' gap='2' py='1' role='status' aria-label='Loading response'>
       <Flex
-        w='52px'
-        h='52px'
+        w='28px'
+        h='28px'
         borderRadius='full'
-        bg='teal.50'
-        border='2px solid'
+        border='1.5px solid'
         borderColor='teal.400'
         align='center'
         justify='center'
         flexShrink={0}
       >
         <svg
-          width='26'
-          height='26'
+          width='14'
+          height='14'
           viewBox='0 0 24 24'
           fill='none'
           stroke='#0F6E56'
@@ -72,12 +52,12 @@ export function MwalimuSpinner() {
         </svg>
       </Flex>
 
-      <Flex gap='1.5' aria-hidden='true'>
+      <Flex gap='1' aria-hidden='true'>
         {[0, 0.2, 0.4].map((delay, i) => (
           <Box
             key={i}
-            w='6px'
-            h='6px'
+            w='5px'
+            h='5px'
             borderRadius='full'
             bg='teal.400'
             css={{ animation: `${dotBounce} 1.4s ease-in-out infinite`, animationDelay: `${delay}s` }}
