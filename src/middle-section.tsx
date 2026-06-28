@@ -11,7 +11,7 @@ import {
   Flex,
   Spinner,
 } from '@chakra-ui/react';
-import { keyframes } from '@emotion/react';
+
 import { InputGroup } from './components/ui/input-group';
 import { EnterIcon } from './icons/other-icons';
 import { LogoIcon } from './icons/sidebar-icons';
