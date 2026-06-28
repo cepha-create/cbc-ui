@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { isLoggedIn, clearSession, getAccessToken, getDeviceId } from '../lib/auth';
+import { isLoggedIn, clearSession, apiFetch } from '../lib/auth';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
@@ -23,9 +23,11 @@ export interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
+// Fix 1: localStorage instead of sessionStorage — sessionStorage is wiped
+// when the browser tab closes, logging the user out every session.
 function loadUserFromStorage(): User | null {
   try {
-    const raw = sessionStorage.getItem('auth_user');
+    const raw = localStorage.getItem('auth_user');
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -34,9 +36,9 @@ function loadUserFromStorage(): User | null {
 
 function persistUser(user: User | null) {
   if (user) {
-    sessionStorage.setItem('auth_user', JSON.stringify(user));
+    localStorage.setItem('auth_user', JSON.stringify(user));
   } else {
-    sessionStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_user');
   }
 }
 
@@ -55,24 +57,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    fetch(`${API_BASE}/api/v1/auth/me`, {
-      headers: {
-        'Authorization': `Bearer ${getAccessToken()}`,
-        'X-Device-Id':   getDeviceId(),
-      },
-    })
+    // Fix 2: apiFetch instead of raw fetch so an expired access token is
+    // silently refreshed and retried instead of immediately returning 401.
+    apiFetch(`${API_BASE}/api/v1/auth/me`)
       .then(async (res) => {
         if (res.ok) {
           const data: User = await res.json();
           setUser(data);
         } else {
-          clearSession();
-          persistUser(null);
+          // Only clear on a definitive auth rejection
+          if (res.status === 401 || res.status === 403) {
+            clearSession();
+            persistUser(null);
+          }
+          // 5xx — keep user logged in, let them retry
         }
       })
       .catch(() => {
-        clearSession();
-        persistUser(null);
+        // Fix 3: network error ≠ invalid token — do NOT clear the session.
+        // Server may just be temporarily unreachable.
       })
       .finally(() => setLoading(false));
   }, []);

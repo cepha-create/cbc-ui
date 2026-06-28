@@ -96,9 +96,6 @@ export const ModeMenu = ({ mode, setMode }: any) => {
         <MenuItem value='Learning' onClick={() => setMode('Learning')}>
           Learning {mode === 'Learning' && <Check size={14} style={{ marginLeft: 'auto' }} />}
         </MenuItem>
-        <MenuItem value='Testing' onClick={() => setMode('Testing')}>
-          Testing {mode === 'Testing' && <Check size={14} style={{ marginLeft: 'auto' }} />}
-        </MenuItem>
       </MenuContent>
     </MenuRoot>
   );

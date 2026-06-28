@@ -40,22 +40,22 @@ const markdownComponents = {
     const isBlock = className?.includes('language-');
     if (isBlock) {
       return (
-        <Box as='pre' bg='bg.muted' borderRadius='md' p='3' overflowX='auto' fontSize='xs' mb='0.5em'>
-          <Code as='code' bg='transparent' p='0' fontSize='xs' {...props}>
+        <Box as='pre' bg='teal.50' borderRadius='lg' p='3' overflowX='auto' fontSize='xs' mb='0.75em' borderWidth='1px' borderColor='teal.100'>
+          <Code as='code' bg='transparent' p='0' fontSize='xs' color='teal.900' {...props}>
             {children}
           </Code>
         </Box>
       );
     }
     return (
-      <Code fontSize='0.9em' px='1' borderRadius='sm' {...props}>
+      <Code fontSize='0.85em' px='1.5' py='0.5' borderRadius='md' bg='teal.50' color='teal.800' {...props}>
         {children}
       </Code>
     );
   },
   table({ children }: any) {
     return (
-      <Box overflowX='auto' mb='0.5em'>
+      <Box overflowX='auto' mb='0.75em'>
         <Table.Root size='sm' variant='outline'>{children}</Table.Root>
       </Box>
     );
@@ -65,28 +65,56 @@ const markdownComponents = {
   tr({ children }: any)    { return <Table.Row>{children}</Table.Row>; },
   th({ children }: any)    { return <Table.ColumnHeader fontSize='xs'>{children}</Table.ColumnHeader>; },
   td({ children }: any)    { return <Table.Cell fontSize='xs'>{children}</Table.Cell>; },
-  p({ children }: any)     { return <Text whiteSpace='pre-wrap' mb='2'>{children}</Text>; },
+  p({ children }: any)     { return <Text lineHeight='1.75' mb='2' wordBreak='break-word'>{children}</Text>; },
 };
 
 const cssOverrides = {
   wordBreak: 'break-word',
   overflowWrap: 'break-word',
-  '& p':           { marginBottom: '0.5em', wordBreak: 'break-word' },
-  '& p:last-child':{ marginBottom: 0 },
-  '& ul, & ol':    { paddingLeft: '1.25em', marginBottom: '0.5em' },
-  '& li':          { marginBottom: '0.2em' },
-  '& strong':      { fontWeight: 600 },
-  '& h1, & h2, & h3': { fontWeight: 600, marginTop: '0.6em', marginBottom: '0.3em' },
-  '& h1':          { fontSize: '1.1em' },
-  '& h2':          { fontSize: '1.05em' },
-  '& h3':          { fontSize: '1em' },
-  '& blockquote':  {
+  lineHeight: '1.75',
+
+  '& p':            { marginBottom: '0.6em', wordBreak: 'break-word', lineHeight: '1.75' },
+  '& p:last-child': { marginBottom: 0 },
+
+  '& ul, & ol':     { paddingLeft: '1.4em', marginBottom: '0.6em' },
+  '& li':           { marginBottom: '0.35em', lineHeight: '1.7' },
+
+  '& strong':       { fontWeight: 600, color: 'inherit' },
+  '& em':           { fontStyle: 'italic', opacity: 0.9 },
+
+  '& h1, & h2, & h3': {
+    fontWeight: 600,
+    marginTop: '0.9em',
+    marginBottom: '0.4em',
+    lineHeight: '1.3',
+    paddingLeft: '0.6em',
     borderLeftWidth: '3px',
-    borderColor: 'border',
-    paddingLeft: '0.75em',
-    color: 'fg.muted',
-    marginBottom: '0.5em',
+    borderLeftStyle: 'solid',
+    borderLeftColor: '#1D9E75',
   },
+  '& h1': { fontSize: '1.15em' },
+  '& h2': { fontSize: '1.08em' },
+  '& h3': { fontSize: '1em' },
+
+  '& blockquote': {
+    borderLeftWidth: '3px',
+    borderLeftStyle: 'solid',
+    borderLeftColor: '#1D9E75',
+    paddingLeft: '0.85em',
+    paddingTop: '0.2em',
+    paddingBottom: '0.2em',
+    color: 'fg.muted',
+    marginBottom: '0.6em',
+    borderRadius: '0 6px 6px 0',
+    background: 'rgba(29,158,117,0.06)',
+  },
+
+  '& hr': {
+    borderColor: 'border',
+    marginTop: '0.75em',
+    marginBottom: '0.75em',
+  },
+
   '& .katex':         { fontSize: '1.05em' },
   '& .katex-display': { overflowX: 'auto', padding: '0.25em 0' },
 };
