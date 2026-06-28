@@ -2,6 +2,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import rehypeRaw from 'rehype-raw';
 import { Box, Text, Code, Table } from '@chakra-ui/react';
 import 'katex/dist/katex.min.css';
 import QuizCard from './QuizCard';
@@ -111,7 +112,7 @@ function MarkdownOnly({ text }: { text: string }) {
     <Box fontSize='sm' css={cssOverrides}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[rehypeKatex, rehypeRaw]}
         components={markdownComponents}
       >
         {text}
