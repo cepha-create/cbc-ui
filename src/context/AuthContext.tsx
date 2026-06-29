@@ -7,7 +7,6 @@ import {
 } from 'react';
 import { isLoggedIn, clearSession, apiFetch } from '../lib/auth';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
 export interface User {
   user_id: string;
@@ -23,8 +22,6 @@ export interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Fix 1: localStorage instead of sessionStorage — sessionStorage is wiped
-// when the browser tab closes, logging the user out every session.
 function loadUserFromStorage(): User | null {
   try {
     const raw = localStorage.getItem('auth_user');
@@ -57,25 +54,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Fix 2: apiFetch instead of raw fetch so an expired access token is
-    // silently refreshed and retried instead of immediately returning 401.
-    apiFetch(`${API_BASE}/api/v1/auth/me`)
+    // Fix: use relative path — apiFetch already prepends API_BASE internally.
+    // Passing the full URL here caused a doubled URL and a silent TypeError.
+    apiFetch('/api/v1/auth/me')
       .then(async (res) => {
         if (res.ok) {
           const data: User = await res.json();
           setUser(data);
         } else {
-          // Only clear on a definitive auth rejection
           if (res.status === 401 || res.status === 403) {
             clearSession();
             persistUser(null);
           }
-          // 5xx — keep user logged in, let them retry
         }
       })
       .catch(() => {
-        // Fix 3: network error ≠ invalid token — do NOT clear the session.
-        // Server may just be temporarily unreachable.
+        // Network error — do NOT clear the session.
       })
       .finally(() => setLoading(false));
   }, []);

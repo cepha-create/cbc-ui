@@ -15,7 +15,7 @@ const dotBounce = keyframes`
   40% { transform: translateY(-4px); opacity: 1; }
 `;
 
-const TAGLINES = ['Thinking...', 'Almost there...', 'On it...', 'Loading your answer...'];
+const TAGLINES = ['Thinking', 'Almost there', 'On it', 'Loading your answer'];
 
 export function MwalimuSpinner() {
   const [tagIndex, setTagIndex] = useState(0);
