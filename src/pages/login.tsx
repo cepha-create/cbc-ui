@@ -12,25 +12,25 @@ import {
   Link,
   IconButton,
 } from '@chakra-ui/react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { InputGroup } from '../components/ui/input-group';
 import { saveSession, getDeviceId } from '../lib/auth';
 import { useAuth } from '../context/useAuth';
 
-
 interface LoginFields {
-  email:    string;
+  email: string;
   password: string;
 }
 
 export function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { setUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const API_BASE = import.meta.env.VITE_API_URL ?? '';
-
+  const notice = (location.state as { notice?: string } | null)?.notice ?? null;
 
   const {
     register,
@@ -42,26 +42,24 @@ export function Login() {
   const onSubmit = async (data: LoginFields) => {
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
-        method:  'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email:     data.email,
-          password:  data.password,
+          email: data.email,
+          password: data.password,
           device_id: getDeviceId(),
         }),
       });
 
       if (!res.ok) {
-        setError('password', { message: 'Invalid email or password' });
+        const body = await res.json().catch(() => ({}));
+        setError('password', { message: body?.detail ?? 'Invalid email or password' });
         return;
       }
 
       const session = await res.json();
       saveSession(session);
-
-      // Update context immediately so App.tsx doesn't redirect back to /login
       setUser({ user_id: session.user_id, email: data.email });
-
       navigate('/');
     } catch {
       setError('password', { message: 'Network error — please try again' });
@@ -72,6 +70,12 @@ export function Login() {
     <Box maxW="sm" mx="auto" p={6}>
       <Stack gap={6}>
         <Heading size="lg" textAlign="center">Login</Heading>
+
+        {notice ? (
+          <Box bg="blue.50" color="blue.800" borderRadius="md" p={4}>
+            <Text fontSize="sm">{notice}</Text>
+          </Box>
+        ) : null}
 
         <form onSubmit={handleSubmit(onSubmit)}>
           <Stack gap={4}>
@@ -88,11 +92,11 @@ export function Login() {
             <Field.Root invalid={!!errors.password}>
               <Field.Label>Password</Field.Label>
               <InputGroup
-                w='full'
+                w="full"
                 endElement={
                   <IconButton
-                    variant='ghost'
-                    size='sm'
+                    variant="ghost"
+                    size="sm"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(prev => !prev)}
                     tabIndex={-1}
@@ -110,24 +114,26 @@ export function Login() {
               <Field.ErrorText>{errors.password?.message}</Field.ErrorText>
             </Field.Root>
 
-            <Button
-              mt={4}
-              colorPalette="blue"
-              loading={isSubmitting}
-              type="submit"
-              w="full"
-            >
+            <Button mt={4} colorPalette="blue" loading={isSubmitting} type="submit" w="full">
               Sign In
             </Button>
           </Stack>
         </form>
 
-        <Text fontSize="sm" textAlign="center">
-          Don't have an account?{' '}
-          <Link asChild color="blue.500" fontWeight="medium">
-            <RouterLink to="/register">Sign up</RouterLink>
-          </Link>
-        </Text>
+        <Stack gap={2} align="center">
+          <Text fontSize="sm" textAlign="center">
+            <Link asChild color="blue.500" fontWeight="medium">
+              <RouterLink to="/forgot-password">Forgot password?</RouterLink>
+            </Link>
+          </Text>
+
+          <Text fontSize="sm" textAlign="center">
+            Don't have an account?{' '}
+            <Link asChild color="blue.500" fontWeight="medium">
+              <RouterLink to="/register">Sign up</RouterLink>
+            </Link>
+          </Text>
+        </Stack>
       </Stack>
     </Box>
   );

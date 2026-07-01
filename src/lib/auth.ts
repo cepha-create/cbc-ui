@@ -5,6 +5,7 @@ const KEYS = {
   refresh_token: 'refresh_token',
   expires_at:    'expires_at',
   device_id:     'device_id',
+  user_id:       'user_id',
 } as const;
 
 // Base URL — empty string in dev (Vite proxy handles it),
@@ -15,7 +16,12 @@ const API_BASE = import.meta.env.VITE_API_URL ?? '';
 export function getDeviceId(): string {
   let id = localStorage.getItem(KEYS.device_id);
   if (!id) {
-    id = crypto.randomUUID();
+    // crypto.randomUUID() is unavailable in older Android WebViews —
+    // fall back to a Math.random-based ID that's stable-per-browser,
+    // which is all we need for device session tracking.
+    id = typeof crypto?.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2) + Date.now().toString(36);
     localStorage.setItem(KEYS.device_id, id);
   }
   return id;
@@ -27,12 +33,15 @@ export interface AuthData {
   refresh_token: string;
   expires_at?:   number;
   expires_in?:   number;
-  user_id:       string;
+  user_id?:      string;  // optional — not returned by /refresh, only login/register
 }
 
 export function saveSession(data: AuthData): void {
   localStorage.setItem(KEYS.access_token,  data.access_token);
   localStorage.setItem(KEYS.refresh_token, data.refresh_token);
+  // Only update user_id if present — preserves the existing value on silent
+  // token refresh (which doesn't return user_id but same user is still active).
+  if (data.user_id) localStorage.setItem(KEYS.user_id, data.user_id);
   const expiresAt =
     data.expires_at ?? Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600);
   localStorage.setItem(KEYS.expires_at, String(expiresAt));
@@ -42,10 +51,15 @@ export function clearSession(): void {
   localStorage.removeItem(KEYS.access_token);
   localStorage.removeItem(KEYS.refresh_token);
   localStorage.removeItem(KEYS.expires_at);
+  localStorage.removeItem(KEYS.user_id);
 }
 
 export function getAccessToken(): string | null {
   return localStorage.getItem(KEYS.access_token);
+}
+
+export function getUserId(): string | null {
+  return localStorage.getItem(KEYS.user_id);
 }
 
 export function isLoggedIn(): boolean {
@@ -59,6 +73,9 @@ function isTokenExpiringSoon(): boolean {
 }
 
 // ── Silent refresh ────────────────────────────────────────────────────────────
+// Single in-flight promise — concurrent calls all await the same refresh
+// rather than each firing a separate request (which would cause Supabase
+// to rotate the token mid-flight and invalidate the others).
 let refreshPromise: Promise<string> | null = null;
 
 async function refreshTokens(): Promise<string> {
@@ -124,6 +141,10 @@ export async function apiFetch(
       headers.set('Authorization', `Bearer ${newToken}`);
       return fetch(API_BASE + url, { ...options, headers });
     } catch {
+      // Refresh failed (network error or session truly expired).
+      // Return the original 401 so the caller can handle it — the
+      // redirect to /login is handled inside refreshTokens() itself
+      // on a 401/403 from the refresh endpoint specifically.
       return response;
     }
   }

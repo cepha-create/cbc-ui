@@ -27,6 +27,15 @@ interface Props {
   loading?: boolean;
 }
 
+// FIX #15: image_payload now carries an img_id string (e.g. "abc123"),
+// not base64. The images bucket is public so we construct the URL directly
+// on the client — no API round-trip needed to fetch the image.
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
+
+function getImageUrl(imgId: string): string {
+  return `${SUPABASE_URL}/storage/v1/object/public/images/${imgId}.jpg`;
+}
+
 const TIPS = [
   'Ask to be tested on any topic — for example: "Test me on diffusion" or "Quiz me on the water cycle".',
   'Break topics down by asking "Explain [topic] step by step" to understand concepts more easily.',
@@ -229,14 +238,16 @@ export function MiddleSection({ messages, onSend, loading }: Props) {
                             <>
                               <MarkdownMessage content={m.answer ?? ''} />
                               {m.image_payload && (() => {
-                                const imgSrc = m.image_payload!.startsWith('data:')
-                                  ? m.image_payload!
-                                  : `data:image/jpeg;base64,${m.image_payload}`;
+                                // FIX #15: image_payload is now an img_id string,
+                                // not base64. Construct the public Storage URL directly.
+                                // No data URI prefix needed — the browser fetches it
+                                // straight from Supabase CDN.
+                                const imgSrc = getImageUrl(m.image_payload);
                                 return (
                                   <Box mt='2'>
                                     <img
                                       src={imgSrc}
-                                      alt='Agent response'
+                                      alt='Textbook reference'
                                       onClick={() => setLightboxSrc(imgSrc)}
                                       style={{
                                         maxWidth: '100%',

@@ -16,6 +16,8 @@ import { SidebarProvider } from './sidebar-context';
 import { TopSection }      from './top-section';
 import { Login }           from './pages/login';
 import { Register }        from './pages/register';
+import { ForgotPassword }  from './pages/forgot-password';
+import { ResetPassword }   from './pages/reset-password';
 import { Credits }         from './pages/Credits';
 import { FormModal }       from './FormModal';
 import { AuthProvider }    from './context/AuthContext';
@@ -69,7 +71,8 @@ function AppContent() {
   const matchThread = useMatch('/thread/:threadId');
   const routeThreadId = matchThread?.params?.threadId;
 
-  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+  const authModalPaths = ['/login', '/register', '/forgot-password', '/reset-password'];
+  const isAuthPage = authModalPaths.includes(location.pathname);
   const isCreditsPage = location.pathname === '/credits';
   const isModalPage = isAuthPage || isCreditsPage;
 
@@ -343,9 +346,11 @@ function AppContent() {
         </Stack>
 
         <FormModal isOpen={isModalPage}>
-          {location.pathname === '/login'    && <Login />}
+          {location.pathname === '/login' && <Login />}
           {location.pathname === '/register' && <Register />}
-          {location.pathname === '/credits'  && <Credits />}
+          {location.pathname === '/forgot-password' && <ForgotPassword />}
+          {location.pathname === '/reset-password' && <ResetPassword />}
+          {location.pathname === '/credits' && <Credits />}
         </FormModal>
       </Box>
     </Flex>
@@ -366,3 +371,4 @@ function App() {
 }
 
 export default App;
+

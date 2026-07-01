@@ -19,9 +19,8 @@ import { InputGroup } from '../components/ui/input-group';
 import { saveSession, getDeviceId } from '../lib/auth';
 import { useAuth } from '../context/useAuth';
 
-
 interface RegisterFields {
-  email:    string;
+  email: string;
   password: string;
 }
 
@@ -29,8 +28,8 @@ export function Register() {
   const navigate = useNavigate();
   const { setUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const [confirmationNotice, setConfirmationNotice] = useState<string | null>(null);
   const API_BASE = import.meta.env.VITE_API_URL ?? '';
-
 
   const {
     register,
@@ -42,11 +41,11 @@ export function Register() {
   const onSubmit = async (data: RegisterFields) => {
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/register`, {
-        method:  'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email:     data.email,
-          password:  data.password,
+          email: data.email,
+          password: data.password,
           device_id: getDeviceId(),
         }),
       });
@@ -63,19 +62,31 @@ export function Register() {
 
       if (session.access_token) {
         saveSession(session);
-        // Update context immediately so the modal closes and app renders
         setUser({ user_id: session.user_id, email: data.email });
         navigate('/');
       } else {
-        // Email confirmation required
-        navigate('/login', {
-          state: { notice: 'Check your email to confirm your account before logging in.' },
-        });
+        setConfirmationNotice('Check your email to confirm your account before logging in.');
       }
     } catch {
       setError('email', { message: 'Network error — please try again' });
     }
   };
+
+  if (confirmationNotice) {
+    return (
+      <Box maxW="sm" mx="auto" p={6}>
+        <Stack gap={4}>
+          <Box bg="blue.50" color="blue.800" borderRadius="md" p={4}>
+            <Heading size="md" mb={2}>Almost there</Heading>
+            <Text>{confirmationNotice}</Text>
+          </Box>
+          <Button asChild colorPalette="blue" w="full">
+            <RouterLink to="/login">Back to sign in</RouterLink>
+          </Button>
+        </Stack>
+      </Box>
+    );
+  }
 
   return (
     <Box maxW="sm" mx="auto" p={6}>
@@ -97,11 +108,11 @@ export function Register() {
             <Field.Root invalid={!!errors.password}>
               <Field.Label>Password</Field.Label>
               <InputGroup
-                w='full'
+                w="full"
                 endElement={
                   <IconButton
-                    variant='ghost'
-                    size='sm'
+                    variant="ghost"
+                    size="sm"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(prev => !prev)}
                     tabIndex={-1}
@@ -113,7 +124,7 @@ export function Register() {
                 <Input
                   type={showPassword ? 'text' : 'password'}
                   {...register('password', {
-                    required:  'Password is required',
+                    required: 'Password is required',
                     minLength: { value: 8, message: 'Password must be at least 8 characters' },
                   })}
                   placeholder="Create a strong password"
@@ -122,13 +133,7 @@ export function Register() {
               <Field.ErrorText>{errors.password?.message}</Field.ErrorText>
             </Field.Root>
 
-            <Button
-              mt={4}
-              colorPalette="blue"
-              loading={isSubmitting}
-              type="submit"
-              w="full"
-            >
+            <Button mt={4} colorPalette="blue" loading={isSubmitting} type="submit" w="full">
               Sign Up
             </Button>
           </Stack>
