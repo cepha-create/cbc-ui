@@ -56,7 +56,7 @@ function AppContent() {
   const [subject, setSubject] = useState('Mathematics');
   const [mode,    setMode]    = useState('Learning');
 
-  // ── Thread state ─────────────────────────────────────────────────────────
+  // ── Thread state --─────────────────────────────────────────────────────────
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages,       setMessages]       = useState<Message[]>([]);
   const [threads,        setThreads]        = useState<Thread[]>([]);
