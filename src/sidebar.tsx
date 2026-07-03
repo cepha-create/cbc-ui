@@ -75,7 +75,7 @@ export function Sidebar({ threads, activeThreadId, onSelectThread, onNewChat, on
       formData.append('message', feedbackMessage);
       feedbackFiles.forEach(file => formData.append('files', file));
 
-      const response = await apiFetch('/feedback', {
+      const response = await apiFetch('/api/v1/feedback', {
         method: 'POST',
         body: formData,
         headers: { 'Content-Type': '' },
