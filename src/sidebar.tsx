@@ -9,6 +9,9 @@ import {
   useBreakpointValue,
   Dialog,
   Button,
+  Textarea,
+  Input,
+  Field,
 } from '@chakra-ui/react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { Tooltip } from './components/ui/tooltip';
@@ -18,8 +21,9 @@ import {
   LogoIcon,
 } from './icons/sidebar-icons';
 import { useSidebarContext } from './sidebar-context';
-import { LuUser, LuLogOut, LuTrash2, LuZap } from 'react-icons/lu';
+import { LuUser, LuLogOut, LuTrash2, LuZap, LuMessageSquareWarning, LuPaperclip, LuX } from 'react-icons/lu';
 import { useAuth } from './context/useAuth';
+import { apiFetch } from './lib/auth';
 import { ColorModeButton } from './components/ui/color-mode';
 import { useState } from 'react';
 import type { Thread } from './App';
@@ -41,6 +45,13 @@ export function Sidebar({ threads, activeThreadId, onSelectThread, onNewChat, on
 
   const [threadToDelete, setThreadToDelete] = useState<Thread | null>(null);
   const [deleting,       setDeleting]       = useState(false);
+  
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackEmail, setFeedbackEmail] = useState(user?.email ?? '');
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [feedbackFiles, setFeedbackFiles] = useState<File[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const confirmDelete = async () => {
     if (!threadToDelete) return;
@@ -48,6 +59,43 @@ export function Sidebar({ threads, activeThreadId, onSelectThread, onNewChat, on
     await onDeleteThread(threadToDelete.id);
     setDeleting(false);
     setThreadToDelete(null);
+  };
+
+  const handleFeedbackSubmit = async () => {
+    if (!feedbackEmail.trim() || !feedbackMessage.trim()) {
+      setSubmitError('Please fill in both email and your message.');
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('email', feedbackEmail);
+      formData.append('message', feedbackMessage);
+      feedbackFiles.forEach(file => formData.append('files', file));
+
+      const response = await apiFetch('/feedback', {
+        method: 'POST',
+        body: formData,
+        headers: { 'Content-Type': '' },
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error || 'Failed to submit feedback');
+      }
+
+      setFeedbackOpen(false);
+      setFeedbackMessage('');
+      setFeedbackFiles([]);
+      setFeedbackEmail(user?.email ?? '');
+    } catch (e) {
+      setSubmitError('Something went wrong. Please try again.');
+      console.error('Feedback submit error:', e);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -131,6 +179,22 @@ export function Sidebar({ threads, activeThreadId, onSelectThread, onNewChat, on
                 </HStack>
               </HStack>
             </RouterLink>
+          </Box>
+
+          {/* Send feedback / report error */}
+          <Box px='1' pb='2'>
+            <HStack
+              px='3'
+              py='2'
+              borderRadius='lg'
+              cursor='pointer'
+              _hover={{ bg: 'bg.subtle' }}
+              onClick={() => setFeedbackOpen(true)}
+              gap='2'
+            >
+              <LuMessageSquareWarning size={16} color='var(--chakra-colors-fg-muted)' />
+              <Text fontSize='sm' fontWeight='medium'>Send Feedback</Text>
+            </HStack>
           </Box>
 
           {/* Divider between Upgrade and chat history */}
@@ -274,6 +338,115 @@ export function Sidebar({ threads, activeThreadId, onSelectThread, onNewChat, on
                     loading={deleting}
                   >
                     Delete
+                  </Button>
+                </HStack>
+              </Stack>
+            </Dialog.Body>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Dialog.Root>
+
+      {/* Feedback dialog */}
+      <Dialog.Root
+        open={feedbackOpen}
+        onOpenChange={e => { if (!e.open) setFeedbackOpen(false); }}
+      >
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content maxW='md'>
+            <Dialog.Body p={6}>
+              <Stack gap={4}>
+                <Stack gap={1}>
+                  <Text fontWeight='semibold' fontSize='lg'>Send Feedback</Text>
+                  <Text fontSize='sm' color='fg.muted'>
+                    Report a bug or share your thoughts — we read every message.
+                  </Text>
+                </Stack>
+
+                <Field.Root>
+                  <Field.Label fontSize='sm'>Email</Field.Label>
+                  <Input
+                    size='sm'
+                    type='email'
+                    value={feedbackEmail}
+                    onChange={e => setFeedbackEmail(e.target.value)}
+                    placeholder='you@example.com'
+                  />
+                </Field.Root>
+
+                <Field.Root>
+                  <Field.Label fontSize='sm'>Message</Field.Label>
+                  <Textarea
+                    size='sm'
+                    value={feedbackMessage}
+                    onChange={e => setFeedbackMessage(e.target.value)}
+                    placeholder='What went wrong, or what would you like to see?'
+                    rows={4}
+                  />
+                </Field.Root>
+
+                <Field.Root>
+                  <Field.Label fontSize='sm'>Screenshots (optional)</Field.Label>
+                  <HStack>
+                    <Button
+                      size='sm'
+                      variant='outline'
+                      onClick={() => document.getElementById('feedback-file-input')?.click()}
+                    >
+                      <LuPaperclip size={14} /> Attach
+                    </Button>
+                    <input
+                      id='feedback-file-input'
+                      type='file'
+                      accept='image/*'
+                      multiple
+                      hidden
+                      onChange={e => {
+                        const files = Array.from(e.target.files ?? []);
+                        setFeedbackFiles(prev => [...prev, ...files]);
+                      }}
+                    />
+                    <Text fontSize='xs' color='fg.subtle'>
+                      {feedbackFiles.length > 0 ? `${feedbackFiles.length} file(s)` : 'No files'}
+                    </Text>
+                  </HStack>
+                  {feedbackFiles.length > 0 && (
+                    <Stack gap='1' mt='2'>
+                      {feedbackFiles.map((f, i) => (
+                        <HStack key={i} justify='space-between'>
+                          <Text fontSize='xs' truncate maxW='240px'>{f.name}</Text>
+                          <IconButton
+                            size='2xs'
+                            variant='ghost'
+                            aria-label='Remove file'
+                            onClick={() => setFeedbackFiles(prev => prev.filter((_, idx) => idx !== i))}
+                          >
+                            <LuX size={12} />
+                          </IconButton>
+                        </HStack>
+                      ))}
+                    </Stack>
+                  )}
+                </Field.Root>
+
+                {submitError && (
+                  <Text fontSize='sm' color='red.500'>{submitError}</Text>
+                )}
+
+                <HStack justify='flex-end' gap={3}>
+                  <Button
+                    variant='ghost'
+                    onClick={() => setFeedbackOpen(false)}
+                    disabled={submitting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    colorPalette='teal'
+                    onClick={handleFeedbackSubmit}
+                    loading={submitting}
+                  >
+                    Submit
                   </Button>
                 </HStack>
               </Stack>

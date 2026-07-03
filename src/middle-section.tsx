@@ -27,13 +27,10 @@ interface Props {
   loading?: boolean;
 }
 
-// FIX #15: image_payload now carries an img_id string (e.g. "abc123"),
-// not base64. The images bucket is public so we construct the URL directly
-// on the client — no API round-trip needed to fetch the image.
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 
 function getImageUrl(imgId: string): string {
-  return `${SUPABASE_URL}/storage/v1/object/public/images/${imgId}.jpg`;
+  return `${SUPABASE_URL}/storage/v1/object/public/generated_images/${imgId}.jpg`;
 }
 
 const TIPS = [
@@ -247,7 +244,7 @@ export function MiddleSection({ messages, onSend, loading }: Props) {
                                   <Box mt='2'>
                                     <img
                                       src={imgSrc}
-                                      alt='Textbook reference'
+                                      alt='illustration'
                                       onClick={() => setLightboxSrc(imgSrc)}
                                       style={{
                                         maxWidth: '100%',
