@@ -78,7 +78,6 @@ export function Sidebar({ threads, activeThreadId, onSelectThread, onNewChat, on
       const response = await apiFetch('/api/v1/feedback', {
         method: 'POST',
         body: formData,
-        headers: { 'Content-Type': '' },
       });
 
       if (!response.ok) {
