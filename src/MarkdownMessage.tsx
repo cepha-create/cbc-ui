@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
-import { Box, Text, Code, Table } from '@chakra-ui/react';
+import { Box, Text, Code, Table, Link, Image, Separator } from '@chakra-ui/react';
 import 'katex/dist/katex.min.css';
 import QuizCard from './QuizCard';
 import type { QuizPayload } from './QuizTypes';
@@ -33,6 +33,19 @@ function extractQuiz(content: string): {
   } catch {
     return { before: content, quiz: null, after: '' };
   }
+}
+
+// Converts LaTeX's alternative delimiters ( \[ ... \] and \( ... \) ) into
+// the $$ ... $$ / $ ... $ syntax that remark-math actually recognizes.
+// Plain square brackets like "[ V = ... ]" are intentionally left alone,
+// since bare [...] is also valid markdown link/footnote syntax and blindly
+// converting it would break unrelated content.
+function normalizeMathDelimiters(text: string): string {
+  // Display math: \[ ... \]  ->  $$ ... $$
+  text = text.replace(/\\\[([\s\S]*?)\\\]/g, (_, expr) => `$$${expr}$$`);
+  // Inline math: \( ... \)  ->  $ ... $
+  text = text.replace(/\\\(([\s\S]*?)\\\)/g, (_, expr) => `$${expr}$`);
+  return text;
 }
 
 const markdownComponents = {
@@ -66,6 +79,27 @@ const markdownComponents = {
   th({ children }: any)    { return <Table.ColumnHeader fontSize='xs'>{children}</Table.ColumnHeader>; },
   td({ children }: any)    { return <Table.Cell fontSize='xs'>{children}</Table.Cell>; },
   p({ children }: any)     { return <Text lineHeight='1.75' mb='2' wordBreak='break-word'>{children}</Text>; },
+  a({ children, href }: any) {
+    return (
+      <Link href={href} color='teal.500' target='_blank' rel='noopener noreferrer'>
+        {children}
+      </Link>
+    );
+  },
+  img({ src, alt }: any) {
+    return (
+      <Image
+        src={src}
+        alt={alt ?? ''}
+        maxW='100%'
+        borderRadius='md'
+        my='2'
+      />
+    );
+  },
+  hr() {
+    return <Separator my='3' />;
+  },
 };
 
 const cssOverrides = {
@@ -108,6 +142,7 @@ const cssOverrides = {
 
 function MarkdownOnly({ text }: { text: string }) {
   if (!text) return null;
+  const normalized = normalizeMathDelimiters(text);
   return (
     <Box fontSize='sm' css={cssOverrides}>
       <ReactMarkdown
@@ -115,7 +150,7 @@ function MarkdownOnly({ text }: { text: string }) {
         rehypePlugins={[rehypeKatex, rehypeRaw]}
         components={markdownComponents}
       >
-        {text}
+        {normalized}
       </ReactMarkdown>
     </Box>
   );
