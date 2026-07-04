@@ -23,7 +23,7 @@ export function VersionChecker() {
           setUpdateAvailable(true);
         }
       } catch {
-        // Network hiccup — ignore, try again next interval.
+        // Network hiccup — ignore, try again next interval..
       }
     };
 
