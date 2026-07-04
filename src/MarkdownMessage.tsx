@@ -137,7 +137,13 @@ const cssOverrides = {
     borderRadius: '0 4px 4px 0',
   },
   '& .katex':         { fontSize: '1.05em' },
-  '& .katex-display': { overflowX: 'auto', padding: '0.25em 0' },
+  '& .katex-display': {
+    overflowX: 'auto',
+    overflowY: 'hidden',
+    padding: '0.25em 0',
+    '&::-webkit-scrollbar': { height: '4px' },
+    scrollbarWidth: 'thin',
+  },
 };
 
 function MarkdownOnly({ text }: { text: string }) {

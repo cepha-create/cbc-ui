@@ -22,6 +22,7 @@ import { Credits }         from './pages/Credits';
 import { FormModal }       from './FormModal';
 import { AuthProvider }    from './context/AuthContext';
 import { useAuth }         from './context/useAuth';
+import { VersionChecker }  from './VersionChecker';
 
 export interface Message {
   id:            string;
@@ -315,6 +316,7 @@ function AppContent() {
 
   return (
     <Flex h="100dvh" w="100vw" overflow="hidden" position="relative">
+      <VersionChecker />
       <Sidebar
         threads={threads}
         activeThreadId={activeThreadId}
@@ -371,4 +373,3 @@ function App() {
 }
 
 export default App;
-
