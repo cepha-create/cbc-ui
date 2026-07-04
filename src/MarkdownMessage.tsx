@@ -43,7 +43,7 @@ function extractQuiz(content: string): {
 function normalizeMathDelimiters(text: string): string {
   // Display math: \[ ... \]  ->  $$ ... $$
   text = text.replace(/\\\[([\s\S]*?)\\\]/g, (_, expr) => `$$${expr}$$`);
-  // Inline math: \( ... \)  ->  $ ... $
+  // Inline math: \( ... \)  ->  $ ... $ whaterver
   text = text.replace(/\\\(([\s\S]*?)\\\)/g, (_, expr) => `$${expr}$`);
   return text;
 }
