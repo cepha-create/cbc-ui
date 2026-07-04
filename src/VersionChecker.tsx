@@ -37,20 +37,42 @@ export function VersionChecker() {
   return (
     <Box
       position='fixed'
-      bottom='4'
+      bottom='6'
       left='50%'
       transform='translateX(-50%)'
-      bg='teal.600'
+      bg='rgba(20, 20, 20, 0.85)'
+      backdropFilter='blur(12px)'
+      border='1px solid rgba(255, 255, 255, 0.08)'
       color='white'
-      px='4'
+      px='5'
       py='3'
-      borderRadius='lg'
-      shadow='lg'
+      borderRadius='2xl'
+      shadow='2xl'
       zIndex='banner'
     >
       <HStack gap='4'>
-        <Text fontSize='sm'>A new version is available.</Text>
-        <Button size='xs' colorPalette='whiteAlpha' onClick={() => window.location.reload()}>
+        <Box
+          w='2'
+          h='2'
+          borderRadius='full'
+          bg='teal.400'
+          boxShadow='0 0 8px 2px rgba(45, 212, 191, 0.6)'
+          flexShrink={0}
+        />
+        <Text fontSize='sm' fontWeight='medium' whiteSpace='nowrap'>
+          A new version is available
+        </Text>
+        <Button
+          size='xs'
+          borderRadius='full'
+          px='4'
+          bg='teal.400'
+          color='black'
+          fontWeight='semibold'
+          _hover={{ bg: 'teal.300' }}
+          _active={{ bg: 'teal.500' }}
+          onClick={() => window.location.reload()}
+        >
           Reload
         </Button>
       </HStack>
