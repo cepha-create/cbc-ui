@@ -3,12 +3,17 @@ import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '@/components/ui/me
 import { ChevronDown, GraduationCap, BookOpen, Check, CheckSquare } from 'lucide-react';
 
 const CURRICULUM = {
-  'Grade 8': ['English', 'Science', 'SST', 'Kiswahili', 'Pre-Technical,']
+  'Grade 8': ['English', 'Science', 'SST', 'Kiswahili', 'Pre-Technical,'],
 };
 
 const gradeShort = (grade: string) => grade.replace('Grade ', 'G');
 const subjectShort = (subject: string) => subject.slice(0, 3).toUpperCase();
 const modeShort = (mode: string) => (mode === 'Learning' ? 'Learn' : 'Test');
+
+const focusStyles = {
+  _focus: { boxShadow: 'none', outline: 'none' },
+  _focusVisible: { boxShadow: 'none', outline: 'none' },
+};
 
 export const GradeMenu = ({ grade, setGrade, setSubject }: any) => {
   const label = useBreakpointValue({ base: gradeShort(grade), md: grade });
@@ -23,6 +28,7 @@ export const GradeMenu = ({ grade, setGrade, setSubject }: any) => {
           gap={1}
           minW='0'
           px={{ base: 2, md: 3 }}
+          {...focusStyles}
         >
           <GraduationCap size={14} /> {label} <ChevronDown size={12} />
         </Button>
@@ -58,6 +64,7 @@ export const SubjectMenu = ({ grade, subject, setSubject }: any) => {
           gap={1}
           minW='0'
           px={{ base: 2, md: 3 }}
+          {...focusStyles}
         >
           <BookOpen size={14} /> {label} <ChevronDown size={12} />
         </Button>
@@ -86,6 +93,7 @@ export const ModeMenu = ({ mode, setMode }: any) => {
           gap={1}
           minW='0'
           px={{ base: 2, md: 3 }}
+          {...focusStyles}
         >
           <CheckSquare size={14} /> {label} <ChevronDown size={12} />
         </Button>
