@@ -126,8 +126,14 @@ export async function apiFetch(
     await refreshTokens();
   }
 
+  // Don't force a JSON Content-Type when sending FormData — the browser
+  // needs to set its own `multipart/form-data; boundary=...` header, and
+  // a unique boundary can't be supplied manually. Forcing/blanking this
+  // header breaks the backend's multipart form parsing.
+  const isFormData = options.body instanceof FormData;
+
   const headers = new Headers({
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string>),
     Authorization:  `Bearer ${getAccessToken()}`,
     'X-Device-Id':  getDeviceId(),
