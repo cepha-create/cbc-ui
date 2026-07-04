@@ -53,8 +53,8 @@ function LoadingScreen() {
 }
 
 function AppContent() {
-  const [grade,   setGrade]   = useState('Grade 6');
-  const [subject, setSubject] = useState('Mathematics');
+  const [grade,   setGrade]   = useState('Grade 8');
+  const [subject, setSubject] = useState('Science');
   const [mode,    setMode]    = useState('Learning');
 
   // ── Thread state --─────────────────────────────────────────────────────────
