@@ -41,21 +41,25 @@ function persistUser(user: User | null) {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user,    setUserState] = useState<User | null>(loadUserFromStorage);
-  const [loading, setLoading]   = useState(() => isLoggedIn() && !loadUserFromStorage());
+  const [loading, setLoading]   = useState(() => isLoggedIn());
 
   const setUser = (u: User | null) => {
     persistUser(u);
     setUserState(u);
   };
 
+  // FIX (Bug 1, part A): previously this bailed out early if a cached `user`
+  // already existed in localStorage, meaning /me — the only call that checks
+  // session revocation — never ran on reload for an already-cached user.
+  // Now it always validates against /me on mount whenever a token exists.
+  // The cached user is used only as instant UI paint via initial useState
+  // above; this effect is the source of truth and will clear it if revoked.
   useEffect(() => {
-    if (user || !isLoggedIn()) {
+    if (!isLoggedIn()) {
       setLoading(false);
       return;
     }
 
-    // Fix: use relative path — apiFetch already prepends API_BASE internally.
-    // Passing the full URL here caused a doubled URL and a silent TypeError.
     apiFetch('/api/v1/auth/me')
       .then(async (res) => {
         if (res.ok) {
@@ -65,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (res.status === 401 || res.status === 403) {
             clearSession();
             persistUser(null);
+            setUserState(null);
           }
         }
       })
@@ -73,6 +78,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  // FIX (Bug 1, part B): poll /me periodically and on tab focus so a session
+  // revoked by a login on another device is caught while this tab stays
+  // open, instead of only being caught on next reload or token refresh.
+  useEffect(() => {
+    if (!user) return;
+
+    let cancelled = false;
+
+    const check = () => {
+      apiFetch('/api/v1/auth/me')
+        .then((res) => {
+          if (cancelled) return;
+          if (res.status === 401 || res.status === 403) {
+            clearSession();
+            persistUser(null);
+            setUserState(null);
+            window.location.href = '/login';
+          }
+        })
+        .catch(() => {
+          // Network error — don't log the user out on transient failures.
+        });
+    };
+
+    const interval = setInterval(check, 45000);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [user]);
 
   const handleLogout = async () => {
     const { logout } = await import('../lib/auth');

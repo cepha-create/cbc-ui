@@ -7,12 +7,32 @@ interface ResetPasswordFields {
   password: string;
 }
 
+// FIX (Bug 2): Supabase's recovery redirect puts the token in the URL hash
+// fragment (#access_token=...&type=recovery), not the query string.
+// useSearchParams() only reads query params, so it can never see this —
+// the token must be parsed from window.location.hash manually.
+function getAccessTokenFromUrl(): string {
+  if (window.location.hash) {
+    const hashParams = new URLSearchParams(window.location.hash.slice(1));
+    const fromHash = hashParams.get('access_token');
+    if (fromHash) return fromHash;
+  }
+  return '';
+}
+
 export function ResetPassword() {
   const [searchParams] = useSearchParams();
   const [success, setSuccess] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const API_BASE = import.meta.env.VITE_API_URL ?? '';
-  const accessToken = searchParams.get('access_token') ?? searchParams.get('token') ?? '';
+
+  // Query params kept as a fallback in case the link is ever constructed
+  // with ?access_token=... directly; hash fragment is the actual source
+  // for Supabase-issued recovery links.
+  const accessToken =
+    searchParams.get('access_token') ??
+    searchParams.get('token') ??
+    getAccessTokenFromUrl();
 
   const {
     register,
