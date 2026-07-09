@@ -112,21 +112,19 @@ async function refreshTokens(): Promise<string> {
     }
 
     if (!res.ok) {
-      // FIX: Supabase refresh tokens rotate on use — if a prior refresh
-      // call already completed successfully (e.g. this request was slow,
-      // dropped, or retried) while this one was in flight, localStorage
-      // will now hold a *different* refresh_token than the one we just
-      // sent. That means the "failure" here is just this call losing a
-      // race it didn't need to run in the first place — the session is
-      // actually fine. Detect that and return the already-rotated token
-      // instead of clearing a perfectly valid session.
+      let body: any = {};
+      try {
+        body = await res.json();
+      } catch {}
+
       const currentRefreshToken = localStorage.getItem(KEYS.refresh_token);
-      const currentAccessToken  = localStorage.getItem(KEYS.access_token);
-      if (
-        currentRefreshToken &&
-        currentAccessToken &&
-        currentRefreshToken !== refresh_token
-      ) {
+      const currentAccessToken = localStorage.getItem(KEYS.access_token);
+      const isRefreshRace =
+        res.status === 409 ||
+        body?.detail === "refresh_token_already_used" ||
+        body?.error_code === "refresh_token_already_used";
+
+      if (isRefreshRace && currentRefreshToken && currentAccessToken && currentRefreshToken !== refresh_token) {
         return currentAccessToken;
       }
 
@@ -135,6 +133,7 @@ async function refreshTokens(): Promise<string> {
         window.location.replace('/login');
         throw new Error('Session expired');
       }
+
       throw new Error(`Refresh failed with status ${res.status}`);
     }
 
