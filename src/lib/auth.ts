@@ -132,7 +132,7 @@ async function refreshTokens(): Promise<string> {
 
       if (res.status === 401 || res.status === 403) {
         clearSession();
-        window.location.href = '/login';
+        window.location.replace('/login');
         throw new Error('Session expired');
       }
       throw new Error(`Refresh failed with status ${res.status}`);
@@ -179,11 +179,14 @@ export async function apiFetch(
       const newToken = await refreshTokens();
       headers.set('Authorization', `Bearer ${newToken}`);
       return fetch(API_BASE + url, { ...options, headers });
-    } catch {
-      // Refresh failed (network error or session truly expired).
-      // Return the original 401 so the caller can handle it — the
-      // redirect to /login is handled inside refreshTokens() itself
-      // on a 401/403 from the refresh endpoint specifically.
+    } catch (err) {
+      console.error('Authentication refresh failed:', err);
+
+      // If we got here, refresh couldn't recover the session.
+      // Ensure the UI is fully reset before returning the 401.
+      clearSession();
+      window.location.replace('/login');
+
       return response;
     }
   }
@@ -204,5 +207,5 @@ export async function logout(): Promise<void> {
     }).catch(() => {});
   }
   clearSession();
-  window.location.href = '/login';
+  window.location.replace('/login');
 }

@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             clearSession();
             persistUser(null);
             setUserState(null);
+            window.location.replace('/login');
           }
         }
       })
@@ -95,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             clearSession();
             persistUser(null);
             setUserState(null);
-            window.location.href = '/login';
+            window.location.replace('/login');
           }
         })
         .catch(() => {
