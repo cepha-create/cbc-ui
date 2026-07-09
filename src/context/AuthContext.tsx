@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { isLoggedIn, clearSession, apiFetch } from '../lib/auth';
+import { isLoggedIn, clearSession, apiFetch, SESSION_CLEARED_EVENT } from '../lib/auth';
 
 
 export interface User {
@@ -116,6 +116,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [user]);
+
+  // FIX: syncs React's in-memory user state the instant a session is
+  // cleared (from this tab's own logout, a failed refresh, or a revoked
+  // device), instead of relying solely on `window.location.href`, which
+  // browsers can silently block/delay on a backgrounded tab — leaving the
+  // UI showing "logged in" while every real API call was already failing.
+  useEffect(() => {
+    const onSessionCleared = () => {
+      setUserState(null);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, onSessionCleared);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, onSessionCleared);
+  }, []);
 
   const handleLogout = async () => {
     const { logout } = await import('../lib/auth');

@@ -47,11 +47,26 @@ export function saveSession(data: AuthData): void {
   localStorage.setItem(KEYS.expires_at, String(expiresAt));
 }
 
+// Event name the React app listens for to sync its in-memory auth state
+// the moment tokens are cleared — see AuthContext.tsx.
+export const SESSION_CLEARED_EVENT = 'auth:session-cleared';
+
 export function clearSession(): void {
   localStorage.removeItem(KEYS.access_token);
   localStorage.removeItem(KEYS.refresh_token);
   localStorage.removeItem(KEYS.expires_at);
   localStorage.removeItem(KEYS.user_id);
+
+  // FIX: previously, the only way the React app found out a session had
+  // been cleared was via `window.location.href = '/login'` doing a hard
+  // navigation. Browsers (esp. mobile) can silently block/delay that
+  // navigation on a backgrounded tab — localStorage would already be
+  // empty, but React's in-memory `user` state would keep showing
+  // "logged in" until the tab was foregrounded/reloaded, while every
+  // real API call was already failing. Dispatching this event lets
+  // AuthContext update its state immediately and unconditionally,
+  // regardless of whether the browser allows the navigation to happen.
+  window.dispatchEvent(new Event(SESSION_CLEARED_EVENT));
 }
 
 export function getAccessToken(): string | null {
