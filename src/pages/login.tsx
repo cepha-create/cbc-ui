@@ -29,17 +29,23 @@ export function Login() {
   const location = useLocation();
   const { setUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const API_BASE = import.meta.env.VITE_API_URL ?? '';
   const notice = (location.state as { notice?: string } | null)?.notice ?? null;
 
   const {
     register,
     handleSubmit,
+    getValues,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<LoginFields>();
 
   const onSubmit = async (data: LoginFields) => {
+    setNeedsVerification(false);
+    setResendState('idle');
+
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
         method: 'POST',
@@ -53,6 +59,19 @@ export function Login() {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
+
+        // FIX: backend now returns a distinct "email_not_confirmed" detail
+        // instead of the generic invalid-credentials message, so unverified
+        // users see an actionable message + a way to resend the email
+        // instead of thinking their password is wrong.
+        if (body?.detail === 'email_not_confirmed') {
+          setNeedsVerification(true);
+          setError('password', {
+            message: 'Please verify your email before logging in.',
+          });
+          return;
+        }
+
         setError('password', { message: body?.detail ?? 'Invalid email or password' });
         return;
       }
@@ -66,6 +85,23 @@ export function Login() {
     }
   };
 
+  const handleResend = async () => {
+    const email = getValues('email');
+    if (!email) return;
+
+    setResendState('sending');
+    try {
+      await fetch(`${API_BASE}/api/v1/auth/resend-verification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      setResendState('sent');
+    } catch {
+      setResendState('idle');
+    }
+  };
+
   return (
     <Box maxW="sm" mx="auto" p={6}>
       <Stack gap={6}>
@@ -74,6 +110,26 @@ export function Login() {
         {notice ? (
           <Box bg="blue.50" color="blue.800" borderRadius="md" p={4}>
             <Text fontSize="sm">{notice}</Text>
+          </Box>
+        ) : null}
+
+        {needsVerification ? (
+          <Box bg="orange.50" color="orange.800" borderRadius="md" p={4}>
+            <Stack gap={2}>
+              <Text fontSize="sm">
+                Your email hasn't been verified yet. Check your inbox for the confirmation link.
+              </Text>
+              <Button
+                size="sm"
+                variant="outline"
+                colorPalette="orange"
+                onClick={handleResend}
+                loading={resendState === 'sending'}
+                disabled={resendState === 'sent'}
+              >
+                {resendState === 'sent' ? 'Verification email sent' : 'Resend verification email'}
+              </Button>
+            </Stack>
           </Box>
         ) : null}
 
