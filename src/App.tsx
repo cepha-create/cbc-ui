@@ -244,6 +244,20 @@ function AppContent() {
         );
         return;
       }
+      if (res.status === 403) {
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === optimistic.id
+              ? {
+                  ...m,
+                  answer: "Please log out and log back in to continue.",
+                  error: true,
+                }
+              : m
+          )
+        );
+        return;
+      }
       setMessages(prev =>
         prev.map(m =>
           m.id === optimistic.id
