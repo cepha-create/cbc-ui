@@ -12,6 +12,25 @@ const KEYS = {
 // full backend URL in production via VITE_API_URL env var.
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
+// ── Backend connectivity signaling ──────────────────────────────────────────
+export const BACKEND_UNREACHABLE_EVENT = 'backend:unreachable';
+export const BACKEND_REACHABLE_EVENT   = 'backend:reachable';
+
+export class BackendUnreachableError extends Error {
+  constructor() {
+    super('Backend unreachable');
+    this.name = 'BackendUnreachableError';
+  }
+}
+
+function markBackendUnreachable(): void {
+  window.dispatchEvent(new Event(BACKEND_UNREACHABLE_EVENT));
+}
+
+function markBackendReachable(): void {
+  window.dispatchEvent(new Event(BACKEND_REACHABLE_EVENT));
+}
+
 // ── Device ID ────────────────────────────────────────────────────────────────
 export function getDeviceId(): string {
   let id = localStorage.getItem(KEYS.device_id);
@@ -107,7 +126,9 @@ async function refreshTokens(): Promise<string> {
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ refresh_token, device_id: getDeviceId() }),
       });
+      markBackendReachable();
     } catch (networkErr) {
+      markBackendUnreachable();
       throw new Error('Network error during refresh — will retry');
     }
 
@@ -171,13 +192,28 @@ export async function apiFetch(
     'X-Device-Id':  getDeviceId(),
   });
 
-  const response = await fetch(API_BASE + url, { ...options, headers });
+  let response: Response;
+  try {
+    response = await fetch(API_BASE + url, { ...options, headers });
+    markBackendReachable();
+  } catch {
+    markBackendUnreachable();
+    throw new BackendUnreachableError();
+  }
 
   if (response.status === 401) {
     try {
       const newToken = await refreshTokens();
       headers.set('Authorization', `Bearer ${newToken}`);
-      return fetch(API_BASE + url, { ...options, headers });
+      let retryResponse: Response;
+      try {
+        retryResponse = await fetch(API_BASE + url, { ...options, headers });
+        markBackendReachable();
+      } catch {
+        markBackendUnreachable();
+        throw new BackendUnreachableError();
+      }
+      return retryResponse;
     } catch (err) {
       console.error('Authentication refresh failed:', err);
 
