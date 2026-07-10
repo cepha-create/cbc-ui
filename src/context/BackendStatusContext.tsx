@@ -10,6 +10,8 @@ import {
 export const BACKEND_UNREACHABLE_EVENT = 'backend:unreachable';
 export const BACKEND_REACHABLE_EVENT   = 'backend:reachable';
 
+const CLOUDFLARE_UNREACHABLE_STATUSES = [521, 522, 523, 524, 530];
+
 interface BackendStatusValue {
   online: boolean;
 }
@@ -31,6 +33,32 @@ export function BackendStatusProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(BACKEND_REACHABLE_EVENT, goOnline);
     };
   }, []);
+
+  // Active recovery check — while offline, poll the backend every 5s
+  // (independent of the 45s auth poll and independent of whether the
+  // user is still logged in) so the banner clears itself as soon as the
+  // server comes back, instead of waiting on the next incidental
+  // apiFetch call or a manual reload.
+  useEffect(() => {
+    if (online) return;
+
+    const retry = () => {
+      fetch(`${import.meta.env.VITE_API_URL ?? ''}/api/v1/auth/me`, {
+        method: 'GET',
+      })
+        .then((res) => {
+          if (!CLOUDFLARE_UNREACHABLE_STATUSES.includes(res.status)) {
+            window.dispatchEvent(new Event(BACKEND_REACHABLE_EVENT));
+          }
+        })
+        .catch(() => {
+          // still down, keep retrying
+        });
+    };
+
+    const interval = setInterval(retry, 5000);
+    return () => clearInterval(interval);
+  }, [online]);
 
   return (
     <BackendStatusContext.Provider value={{ online }}>
