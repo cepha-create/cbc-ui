@@ -21,8 +21,8 @@ import { ResetPassword }   from './pages/reset-password';
 import { Credits }         from './pages/Credits';
 import { FormModal }       from './FormModal';
 import { AuthProvider }    from './context/AuthContext';
-import { useAuth }         from './context/useAuth';
 import { BackendStatusProvider } from './context/BackendStatusContext';
+import { useAuth }         from './context/useAuth';
 import { VersionChecker }  from './VersionChecker';
 
 export interface Message {
@@ -93,6 +93,27 @@ function AppContent() {
         .then((data: Thread[]) => setThreads(data))
         .catch(() => {});
     });
+  }, [user]);
+
+  // ── Reload threads (and the active thread's messages) when the backend
+  //    comes back after an outage, since `user` doesn't change during an
+  //    outage and so the effect above won't re-run on its own. ──────────────
+  useEffect(() => {
+    const onBackendReachable = () => {
+      if (!user) return;
+      import('./lib/auth').then(({ apiFetch }) => {
+        apiFetch('/api/v1/threads')
+          .then(r => r.json())
+          .then((data: Thread[]) => setThreads(data))
+          .catch(() => {});
+      });
+      if (activeThreadIdRef.current) {
+        loadThreadById(activeThreadIdRef.current);
+      }
+    };
+
+    window.addEventListener('backend:reachable', onBackendReachable);
+    return () => window.removeEventListener('backend:reachable', onBackendReachable);
   }, [user]);
 
   // ── Load a thread's messages by id (no navigation) ────────────────────────
