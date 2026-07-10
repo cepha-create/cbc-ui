@@ -46,23 +46,63 @@ export function useBackendStatus() {
 
 function BackendStatusBanner() {
   return (
-    <div
-      role="status"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 9999,
-        background: '#B7791F',
-        color: '#fff',
-        textAlign: 'center',
-        padding: '8px 12px',
-        fontSize: '14px',
-        fontFamily: 'sans-serif',
-      }}
-    >
-      Reconnecting to server…
-    </div>
+    <>
+      <style>{`
+        @keyframes backend-status-slide-down {
+          from { transform: translate(-50%, -20px); opacity: 0; }
+          to   { transform: translate(-50%, 0);      opacity: 1; }
+        }
+        @keyframes backend-status-pulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50%      { opacity: 0.4; transform: scale(0.75); }
+        }
+      `}</style>
+      <div
+        role="status"
+        style={{
+          position: 'fixed',
+          top: 16,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '10px 20px',
+          borderRadius: 999,
+          background: 'rgba(15, 30, 29, 0.85)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          border: '1px solid rgba(45, 212, 191, 0.18)',
+          boxShadow:
+            '0 8px 24px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(45, 212, 191, 0.05), 0 0 20px rgba(45, 212, 191, 0.08)',
+          color: '#E4FBF7',
+          fontSize: 13.5,
+          fontWeight: 500,
+          fontFamily:
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          letterSpacing: '0.01em',
+          lineHeight: 1.4,
+          animation: 'backend-status-slide-down 0.35s ease-out',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            background: '#2DD4BF',
+            boxShadow: '0 0 8px rgba(45, 212, 191, 0.8)',
+            animation: 'backend-status-pulse 1.4s ease-in-out infinite',
+            flexShrink: 0,
+          }}
+        />
+        <span>
+          Reconnecting to server
+          <span style={{ color: 'rgba(228, 251, 247, 0.55)', fontWeight: 400 }}>…</span>
+        </span>
+      </div>
+    </>
   );
 }
