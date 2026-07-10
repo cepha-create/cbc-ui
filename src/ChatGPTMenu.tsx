@@ -3,7 +3,7 @@ import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '@/components/ui/me
 import { ChevronDown, GraduationCap, BookOpen, Check, CheckSquare } from 'lucide-react';
 
 const CURRICULUM = {
-  'Grade 8': ['English', 'Science', 'SST', 'Kiswahili', 'Pre-Technical,'],
+  'Grade 8': ['English', 'Science', 'SST', 'Kiswahili', 'Pre-Technical']
 };
 
 const gradeShort = (grade: string) => grade.replace('Grade ', 'G');
