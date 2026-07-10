@@ -9,12 +9,6 @@ import {
 
 export const BACKEND_UNREACHABLE_EVENT = 'backend:unreachable';
 export const BACKEND_REACHABLE_EVENT   = 'backend:reachable';
-// Fired only on the actual offline -> online transition, not on every
-// routine successful request. App.tsx listens to this one (not
-// BACKEND_REACHABLE_EVENT) to avoid re-fetching data on every request.
-export const BACKEND_RECOVERED_EVENT   = 'backend:recovered';
-
-const CLOUDFLARE_UNREACHABLE_STATUSES = [521, 522, 523, 524, 530];
 
 interface BackendStatusValue {
   online: boolean;
@@ -27,16 +21,7 @@ export function BackendStatusProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const goOffline = () => setOnline(false);
-    const goOnline  = () => {
-      setOnline(prev => {
-        if (!prev) {
-          // was offline, now reachable — real recovery, not just a
-          // routine successful request.
-          window.dispatchEvent(new Event(BACKEND_RECOVERED_EVENT));
-        }
-        return true;
-      });
-    };
+    const goOnline  = () => setOnline(true);
 
     window.addEventListener(BACKEND_UNREACHABLE_EVENT, goOffline);
     window.addEventListener(BACKEND_REACHABLE_EVENT, goOnline);
@@ -46,32 +31,6 @@ export function BackendStatusProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(BACKEND_REACHABLE_EVENT, goOnline);
     };
   }, []);
-
-  // Active recovery check — while offline, poll the backend every 5s
-  // (independent of the 45s auth poll and independent of whether the
-  // user is still logged in) so the banner clears itself as soon as the
-  // server comes back, instead of waiting on the next incidental
-  // apiFetch call or a manual reload.
-  useEffect(() => {
-    if (online) return;
-
-    const retry = () => {
-      fetch(`${import.meta.env.VITE_API_URL ?? ''}/api/v1/auth/me`, {
-        method: 'GET',
-      })
-        .then((res) => {
-          if (!CLOUDFLARE_UNREACHABLE_STATUSES.includes(res.status)) {
-            window.dispatchEvent(new Event(BACKEND_REACHABLE_EVENT));
-          }
-        })
-        .catch(() => {
-          // still down, keep retrying
-        });
-    };
-
-    const interval = setInterval(retry, 5000);
-    return () => clearInterval(interval);
-  }, [online]);
 
   return (
     <BackendStatusContext.Provider value={{ online }}>
@@ -140,7 +99,7 @@ function BackendStatusBanner() {
           }}
         />
         <span>
-          Reconnecting to server
+          Connection lost — please refresh
           <span style={{ color: 'rgba(228, 251, 247, 0.55)', fontWeight: 400 }}>…</span>
         </span>
       </div>

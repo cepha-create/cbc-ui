@@ -95,27 +95,6 @@ function AppContent() {
     });
   }, [user]);
 
-  // ── Reload threads (and the active thread's messages) when the backend
-  //    comes back after an outage, since `user` doesn't change during an
-  //    outage and so the effect above won't re-run on its own. ──────────────
-  useEffect(() => {
-    const onBackendReachable = () => {
-      if (!user) return;
-      import('./lib/auth').then(({ apiFetch }) => {
-        apiFetch('/api/v1/threads')
-          .then(r => r.json())
-          .then((data: Thread[]) => setThreads(data))
-          .catch(() => {});
-      });
-      if (activeThreadIdRef.current) {
-        loadThreadById(activeThreadIdRef.current);
-      }
-    };
-
-     window.addEventListener('backend:recovered', onBackendReachable);
-     return () => window.removeEventListener('backend:recovered', onBackendReachable);
-  }, [user]);
-
   // ── Load a thread's messages by id (no navigation) ────────────────────────
   const loadThreadById = async (id: string) => {
     const myGeneration = ++loadGenerationRef.current;
