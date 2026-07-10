@@ -31,6 +31,14 @@ function markBackendReachable(): void {
   window.dispatchEvent(new Event(BACKEND_REACHABLE_EVENT));
 }
 
+function isCloudflareUnreachableStatus(status: number): boolean {
+  // 521-524: origin down/unreachable/timeout. 530: Cloudflare-level error
+  // (often tunnel down). These come back as real HTTP responses, not
+  // thrown fetch errors, so they need explicit handling here rather than
+  // relying on fetch() throwing.
+  return status === 521 || status === 522 || status === 523 || status === 524 || status === 530;
+}
+
 // ── Device ID ────────────────────────────────────────────────────────────────
 export function getDeviceId(): string {
   let id = localStorage.getItem(KEYS.device_id);
@@ -126,6 +134,10 @@ async function refreshTokens(): Promise<string> {
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ refresh_token, device_id: getDeviceId() }),
       });
+      if (isCloudflareUnreachableStatus(res.status)) {
+        markBackendUnreachable();
+        throw new Error('Network error during refresh — will retry');
+      }
       markBackendReachable();
     } catch (networkErr) {
       markBackendUnreachable();
@@ -195,8 +207,13 @@ export async function apiFetch(
   let response: Response;
   try {
     response = await fetch(API_BASE + url, { ...options, headers });
+    if (isCloudflareUnreachableStatus(response.status)) {
+      markBackendUnreachable();
+      throw new BackendUnreachableError();
+    }
     markBackendReachable();
-  } catch {
+  } catch (err) {
+    if (err instanceof BackendUnreachableError) throw err;
     markBackendUnreachable();
     throw new BackendUnreachableError();
   }
@@ -208,8 +225,13 @@ export async function apiFetch(
       let retryResponse: Response;
       try {
         retryResponse = await fetch(API_BASE + url, { ...options, headers });
+        if (isCloudflareUnreachableStatus(retryResponse.status)) {
+          markBackendUnreachable();
+          throw new BackendUnreachableError();
+        }
         markBackendReachable();
-      } catch {
+      } catch (err) {
+        if (err instanceof BackendUnreachableError) throw err;
         markBackendUnreachable();
         throw new BackendUnreachableError();
       }
