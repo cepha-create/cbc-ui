@@ -157,7 +157,7 @@ async function refreshTokens(): Promise<string> {
         body?.detail === "refresh_token_already_used" ||
         body?.error_code === "refresh_token_already_used";
 
-      if (isRefreshRace && currentRefreshToken && currentAccessToken && currentRefreshToken !== refresh_token) {
+      if (isRefreshRace && currentRefreshToken && currentAccessToken) {
         return currentAccessToken;
       }
 
