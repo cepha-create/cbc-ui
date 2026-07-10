@@ -22,6 +22,7 @@ import { Credits }         from './pages/Credits';
 import { FormModal }       from './FormModal';
 import { AuthProvider }    from './context/AuthContext';
 import { useAuth }         from './context/useAuth';
+import { BackendStatusProvider } from './context/BackendStatusContext';
 import { VersionChecker }  from './VersionChecker';
 
 export interface Message {
@@ -364,9 +365,11 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <SidebarProvider>
-          <AppContent />
-        </SidebarProvider>
+        <BackendStatusProvider>
+          <SidebarProvider>
+            <AppContent />
+          </SidebarProvider>
+        </BackendStatusProvider>
       </AuthProvider>
     </BrowserRouter>
   );
