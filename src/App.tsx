@@ -112,8 +112,8 @@ function AppContent() {
       }
     };
 
-    window.addEventListener('backend:reachable', onBackendReachable);
-    return () => window.removeEventListener('backend:reachable', onBackendReachable);
+     window.addEventListener('backend:recovered', onBackendReachable);
+     return () => window.removeEventListener('backend:recovered', onBackendReachable);
   }, [user]);
 
   // ── Load a thread's messages by id (no navigation) ────────────────────────

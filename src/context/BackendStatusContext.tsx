@@ -9,6 +9,10 @@ import {
 
 export const BACKEND_UNREACHABLE_EVENT = 'backend:unreachable';
 export const BACKEND_REACHABLE_EVENT   = 'backend:reachable';
+// Fired only on the actual offline -> online transition, not on every
+// routine successful request. App.tsx listens to this one (not
+// BACKEND_REACHABLE_EVENT) to avoid re-fetching data on every request.
+export const BACKEND_RECOVERED_EVENT   = 'backend:recovered';
 
 const CLOUDFLARE_UNREACHABLE_STATUSES = [521, 522, 523, 524, 530];
 
@@ -23,7 +27,16 @@ export function BackendStatusProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const goOffline = () => setOnline(false);
-    const goOnline  = () => setOnline(true);
+    const goOnline  = () => {
+      setOnline(prev => {
+        if (!prev) {
+          // was offline, now reachable — real recovery, not just a
+          // routine successful request.
+          window.dispatchEvent(new Event(BACKEND_RECOVERED_EVENT));
+        }
+        return true;
+      });
+    };
 
     window.addEventListener(BACKEND_UNREACHABLE_EVENT, goOffline);
     window.addEventListener(BACKEND_REACHABLE_EVENT, goOnline);
