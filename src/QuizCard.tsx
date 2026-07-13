@@ -17,25 +17,19 @@ import type {
 } from './QuizTypes';
 import * as katex from 'katex';
 import 'katex/dist/katex.min.css';
-import MarkdownIt from 'markdown-it';
-import mk from 'markdown-it-katex';
-import DOMPurify from 'dompurify';
+import ReactMarkdown from 'react-markdown';
+import remarkMath from 'remark-math';
+import remarkGfm from 'remark-gfm';
+import rehypeKatex from 'rehype-katex';
 
 // Render LaTeX safely using KaTeX
-// Markdown + KaTeX renderer with sanitization
-const md = new MarkdownIt({ html: false, linkify: true, typographer: true }).use(mk as any);
-
 function MathText({ children, displayMode = false, ...rest }: { children?: any; displayMode?: boolean; [k: string]: any }) {
   const raw = String(children ?? '');
-  try {
-    const rendered = md.render(raw);
-    // DOMPurify expects a window; cast to any to avoid TS issues in some setups
-    const clean = (DOMPurify as any).sanitize(rendered);
-    return <Text {...rest} dangerouslySetInnerHTML={{ __html: clean }} />;
-  } catch (err) {
-    const safe = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    return <Text {...rest}>{safe}</Text>;
-  }
+  return (
+    <Box as={Text} {...rest}>
+      <ReactMarkdown remarkPlugins={[remarkMath, remarkGfm]} rehypePlugins={[rehypeKatex]}>{raw}</ReactMarkdown>
+    </Box>
+  );
 }
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
