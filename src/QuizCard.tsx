@@ -15,14 +15,14 @@ import type {
   TableQuestion,
   FillBlankQuestion,
 } from './QuizTypes';
-import * as katex from 'katex';
+
 import 'katex/dist/katex.min.css';
 import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
 
-// Render LaTeX safely using KaTeX
+// Render LaTeX safely using KaTeXXX
 function MathText({ children, displayMode = false, ...rest }: { children?: any; displayMode?: boolean; [k: string]: any }) {
   const raw = String(children ?? '');
   return (
