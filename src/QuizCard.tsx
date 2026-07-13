@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import 'katex/dist/katex.min.css';
+import * as katex from 'katex';
 import {
   Box,
   Button,
@@ -16,7 +18,35 @@ import type {
   FillBlankQuestion,
 } from './QuizTypes';
 
-// ─── Icons ────────────────────────────────────────────────────────────────────
+// --- Helpers for LaTeX rendering and normalization -------------------------
+
+function escapeHtml(s: string) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function stripDollarPairs(s: string) {
+  return String(s ?? '').replace(/^\s*\$+/, '').replace(/\$+\s*$/, '');
+}
+
+// Normalise strings for tolerant comparisons
+function norm(val: any) {
+  return String(val ?? '').replace(/\$/g, '').replace(/\s+/g, '').toLowerCase();
+}
+
+// Render LaTeX using KaTeX inside Chakra's Text component
+function MathText({ children, displayMode = false, ...rest }: { children?: any; displayMode?: boolean; [k: string]: any }) {
+  const raw = String(children ?? '');
+  const expr = stripDollarPairs(raw).replace(/^\\\(|\\\)$/, '');
+  let html: string;
+  try {
+    html = katex.renderToString(expr, { throwOnError: false, displayMode });
+  } catch {
+    html = escapeHtml(expr);
+  }
+  return <Text {...rest} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// --- Icons ----------------------------------------------------------------
 
 const CheckIcon = () => (
   <svg width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3'>
@@ -34,7 +64,7 @@ const ChevronRight = () => (
   </svg>
 );
 
-// ─── MCQ ──────────────────────────────────────────────────────────────────────
+// --- MCQ Renderer ----------------------------------------------------------
 
 function MCQRenderer({
   q,
@@ -49,7 +79,7 @@ function MCQRenderer({
     <Box display='flex' flexDirection='column' gap='2' mb='4'>
       {q.options.map((opt) => {
         const isSelected = answered === opt.label;
-        const isCorrect  = opt.label === q.correct || opt.text === q.correct;
+        const isCorrect  = norm(opt.label) === norm(q.correct) || norm(opt.text) === norm(q.correct);
         const isReveal   = !!answered && isCorrect && answered !== opt.label;
 
         let borderColor = 'border';
@@ -87,9 +117,10 @@ function MCQRenderer({
               {opt.label}.
             </Text>
             <Box flex='1'>
-              <Text fontSize='sm' color='fg'>
+              <MathText fontSize='sm' color='fg'>
                 {opt.text}
-              </Text>
+              </MathText>
+
               {showFeedback && (
                 <Box mt='1.5'>
                   <Box display='flex' alignItems='center' gap='1.5' mb='1'>
@@ -105,9 +136,9 @@ function MCQRenderer({
                     </Text>
                   </Box>
                   {q.explanation && isCorrect && (
-                    <Text fontSize='xs' color='fg.muted' lineHeight='1.4'>
+                    <MathText fontSize='xs' color='fg.muted' lineHeight='1.4'>
                       {q.explanation}
-                    </Text>
+                    </MathText>
                   )}
                 </Box>
               )}
@@ -119,7 +150,7 @@ function MCQRenderer({
   );
 }
 
-// ─── Open ─────────────────────────────────────────────────────────────────────
+// --- Open Renderer ---------------------------------------------------------
 
 function OpenRenderer({
   q,
@@ -169,9 +200,9 @@ function OpenRenderer({
           <Text fontSize='xs' fontWeight='700' color='green.600' textTransform='uppercase' letterSpacing='wider' mb='1'>
             ✓ Model answer
           </Text>
-          <Text fontSize='sm' color='fg' lineHeight='1.5'>
+          <MathText fontSize='sm' color='fg' lineHeight='1.5'>
             {q.modelAnswer}
-          </Text>
+          </MathText>
         </Box>
       ) : (
         <Button
@@ -187,7 +218,7 @@ function OpenRenderer({
   );
 }
 
-// ─── Table ────────────────────────────────────────────────────────────────────
+// --- Table Renderer --------------------------------------------------------
 
 function TableRenderer({
   q,
@@ -279,7 +310,7 @@ function TableRenderer({
                       />
                       {submitted && !correct && (
                         <Badge colorPalette='green' variant='subtle' fontSize='xs'>
-                          {row.answer}
+                          <MathText as='span' fontSize='xs'>{row.answer}</MathText>
                         </Badge>
                       )}
                     </Box>
@@ -310,7 +341,7 @@ function TableRenderer({
   );
 }
 
-// ─── Fill blank ───────────────────────────────────────────────────────────────
+// --- Fill-Blank Renderer ---------------------------------------------------
 
 function FillBlankRenderer({
   q,
@@ -335,7 +366,7 @@ function FillBlankRenderer({
         </Text>
       )}
       <Box fontSize='sm' color='fg' mb='3' lineHeight='2'>
-        <Text as='span'>{q.before} </Text>
+        <MathText as='span'>{q.before} </MathText>
         <Input
           display='inline-block'
           verticalAlign='middle'
@@ -359,11 +390,11 @@ function FillBlankRenderer({
           _focus={{ outline: 'none', borderColor: 'purple.400' }}
           _focusVisible={{ boxShadow: 'none' }}
         />
-        <Text as='span'> {q.after}</Text>
+        <MathText as='span'> {q.after}</MathText>
       </Box>
       {answered && !correct && (
         <Text fontSize='sm' color='green.500' mb='2'>
-          Correct answer: <strong>{q.answer}</strong>
+          Correct answer: <strong><MathText as='span'>{q.answer}</MathText></strong>
         </Text>
       )}
       {!answered && (
@@ -381,32 +412,52 @@ function FillBlankRenderer({
   );
 }
 
-// ─── Main QuizCard ────────────────────────────────────────────────────────────
+// --- Main QuizCard ---------------------------------------------------------
 
 export default function QuizCard({ data }: { data: QuizPayload }) {
   const totalQuestions = data.questions.length;
-  
-  // Calculate total points accurately based on question types — open questions excluded
+
   const totalPoints = data.questions.reduce((acc, q) => {
     if (q.type === 'open') return acc;
     return q.type === 'table' ? acc + q.rows.length : acc + 1;
   }, 0);
 
-  // Use a safe title string for the storage key
   const safeTitle = data.title ? data.title.replace(/[^a-z0-9]/gi, '-').toLowerCase() : 'default';
   const storageKey = `quiz-progress-${safeTitle}`;
 
-  // Initialize state lazily from localStorage
-  const [current, setCurrent]         = useState(() => { const s = localStorage.getItem(`${storageKey}-current`); return s ? parseInt(s, 10) : 0; });
-  const [score, setScore] = useState<{ correct: number; wrong: number }>(() => { const s = localStorage.getItem(`${storageKey}-score`); return s ? JSON.parse(s) : { correct: 0, wrong: 0 }; });
-  const [finished, setFinished]       = useState(() => { const s = localStorage.getItem(`${storageKey}-finished`); return s ? JSON.parse(s) : false; });
-  const [mcqAnswers, setMcqAnswers]   = useState<Record<number, string>>(() => { const s = localStorage.getItem(`${storageKey}-mcq`); return s ? JSON.parse(s) : {}; });
-  const [openRevealed, setOpenRevealed] = useState<Record<number, boolean>>(() => { const s = localStorage.getItem(`${storageKey}-open`); return s ? JSON.parse(s) : {}; });
-  const [tableSubmitted, setTableSubmitted] = useState<Record<number, boolean>>(() => { const s = localStorage.getItem(`${storageKey}-table`); return s ? JSON.parse(s) : {}; });
-  const [fillAnswered, setFillAnswered]     = useState<Record<number, boolean>>(() => { const s = localStorage.getItem(`${storageKey}-fill`); return s ? JSON.parse(s) : {}; });
-  const [answers, setAnswers]         = useState<Record<number, any>>(() => { const s = localStorage.getItem(`${storageKey}-answers`); return s ? JSON.parse(s) : {}; });
+  const [current, setCurrent] = useState(() => {
+    const s = localStorage.getItem(`${storageKey}-current`);
+    return s ? parseInt(s, 10) : 0;
+  });
+  const [score, setScore] = useState<{ correct: number; wrong: number }>(() => {
+    const s = localStorage.getItem(`${storageKey}-score`);
+    return s ? JSON.parse(s) : { correct: 0, wrong: 0 };
+  });
+  const [finished, setFinished] = useState(() => {
+    const s = localStorage.getItem(`${storageKey}-finished`);
+    return s ? JSON.parse(s) : false;
+  });
+  const [mcqAnswers, setMcqAnswers] = useState<Record<number, string>>(() => {
+    const s = localStorage.getItem(`${storageKey}-mcq`);
+    return s ? JSON.parse(s) : {};
+  });
+  const [openRevealed, setOpenRevealed] = useState<Record<number, boolean>>(() => {
+    const s = localStorage.getItem(`${storageKey}-open`);
+    return s ? JSON.parse(s) : {};
+  });
+  const [tableSubmitted, setTableSubmitted] = useState<Record<number, boolean>>(() => {
+    const s = localStorage.getItem(`${storageKey}-table`);
+    return s ? JSON.parse(s) : {};
+  });
+  const [fillAnswered, setFillAnswered] = useState<Record<number, boolean>>(() => {
+    const s = localStorage.getItem(`${storageKey}-fill`);
+    return s ? JSON.parse(s) : {};
+  });
+  const [answers, setAnswers] = useState<Record<number, any>>(() => {
+    const s = localStorage.getItem(`${storageKey}-answers`);
+    return s ? JSON.parse(s) : {};
+  });
 
-  // Sync state to localStorage whenever it changes
   useEffect(() => {
     localStorage.setItem(`${storageKey}-current`, current.toString());
     localStorage.setItem(`${storageKey}-score`, JSON.stringify(score));
@@ -418,15 +469,15 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
     localStorage.setItem(`${storageKey}-answers`, JSON.stringify(answers));
   }, [current, score, finished, mcqAnswers, openRevealed, tableSubmitted, fillAnswered, answers, storageKey]);
 
-  const q        = data.questions[current];
+  const q = data.questions[current];
   const progress = (current / totalQuestions) * 100;
-  const pct      = totalPoints > 0 ? Math.round((score.correct / totalPoints) * 100) : 0;
+  const pct = totalPoints > 0 ? Math.round((score.correct / totalPoints) * 100) : 0;
 
   const isDone =
-    (q.type === 'mcq'       && current in mcqAnswers) ||
-    (q.type === 'open'      && (openRevealed[current]   ?? false)) ||
-    (q.type === 'table'     && (tableSubmitted[current] ?? false)) ||
-    (q.type === 'fillblank' && (fillAnswered[current]   ?? false));
+    (q.type === 'mcq' && String(current) in mcqAnswers) ||
+    (q.type === 'open' && (openRevealed[current] ?? false)) ||
+    (q.type === 'table' && (tableSubmitted[current] ?? false)) ||
+    (q.type === 'fillblank' && (fillAnswered[current] ?? false));
 
   function handleNext() {
     if (current + 1 >= totalQuestions) setFinished(true);
@@ -484,7 +535,7 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
         </Box>
       </Box>
 
-      {/* Progress bar */}
+      {/* Progress */}
       <Box h='1' bg='bg.muted'>
         <Box
           h='100%'
@@ -495,7 +546,6 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
       </Box>
 
       {finished ? (
-        /* Results */
         <Box p='8' textAlign='center'>
           <Text fontSize='4xl' mb='3'>{pct >= 70 ? '🎉' : '📚'}</Text>
           <Text fontSize='lg' fontWeight='700' color='fg' mb='1'>
@@ -523,7 +573,6 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
           </Button>
         </Box>
       ) : (
-        /* Question */
         <Box p='5'>
           <Text
             fontSize='xs'
@@ -535,13 +584,14 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
           >
             Question {q.number}
           </Text>
-          <Text fontSize='md' fontWeight='600' color='fg' lineHeight='1.55' mb='4'>
+
+          <MathText fontSize='md' fontWeight='600' color='fg' lineHeight='1.55' mb='4'>
             {q.type === 'table'
               ? q.instruction
               : q.type === 'fillblank'
               ? `${q.before} ___ ${q.after}`
               : q.question}
-          </Text>
+          </MathText>
 
           {q.type === 'mcq' && (
             <MCQRenderer
@@ -549,25 +599,20 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
               answered={mcqAnswers[current] ?? null}
               onAnswer={(label) => {
                 setMcqAnswers((prev) => {
-                  // if already answered, do nothing (prevents double-scoring)
                   if (String(current) in prev) return prev;
-
                   const next = { ...prev, [current]: label };
-
-                  // tolerate generator using either label ("A") or option text as q.correct
                   const optText = q.options.find((o) => o.label === label)?.text;
-                  const answerIsCorrect = label === q.correct || optText === q.correct;
-
+                  const answerIsCorrect = norm(label) === norm(q.correct) || norm(optText) === norm(q.correct);
                   setScore((s) => ({
                     correct: s.correct + (answerIsCorrect ? 1 : 0),
                     wrong:   s.wrong   + (answerIsCorrect ? 0 : 1),
                   }));
-
                   return next;
                 });
               }}
             />
           )}
+
           {q.type === 'open' && (
             <OpenRenderer
               q={q}
@@ -576,10 +621,10 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
               onChange={(val) => setAnswers(p => ({ ...p, [current]: val }))}
               onReveal={() => {
                 setOpenRevealed((p) => ({ ...p, [current]: true }));
-                // Open-ended questions are for reflection only — not scored
               }}
             />
           )}
+
           {q.type === 'table' && (
             <TableRenderer
               q={q}
@@ -595,6 +640,7 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
               }}
             />
           )}
+
           {q.type === 'fillblank' && (
             <FillBlankRenderer
               q={q}
