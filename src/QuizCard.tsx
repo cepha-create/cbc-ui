@@ -49,8 +49,8 @@ function MCQRenderer({
     <Box display='flex' flexDirection='column' gap='2' mb='4'>
       {q.options.map((opt) => {
         const isSelected = answered === opt.label;
-        const isCorrect  = opt.label === q.correct;
-        const isReveal   = !!answered && isCorrect && answered !== q.correct;
+        const isCorrect  = opt.label === q.correct || opt.text === q.correct;
+        const isReveal   = !!answered && isCorrect && answered !== opt.label;
 
         let borderColor = 'border';
         let bg          = 'bg.subtle';
@@ -548,9 +548,23 @@ export default function QuizCard({ data }: { data: QuizPayload }) {
               q={q}
               answered={mcqAnswers[current] ?? null}
               onAnswer={(label) => {
-                setMcqAnswers((p) => ({ ...p, [current]: label }));
-                if (label === q.correct) setScore((s) => ({ ...s, correct: s.correct + 1 }));
-                else                     setScore((s) => ({ ...s, wrong:   s.wrong   + 1 }));
+                setMcqAnswers((prev) => {
+                  // if already answered, do nothing (prevents double-scoring)
+                  if (String(current) in prev) return prev;
+
+                  const next = { ...prev, [current]: label };
+
+                  // tolerate generator using either label ("A") or option text as q.correct
+                  const optText = q.options.find((o) => o.label === label)?.text;
+                  const answerIsCorrect = label === q.correct || optText === q.correct;
+
+                  setScore((s) => ({
+                    correct: s.correct + (answerIsCorrect ? 1 : 0),
+                    wrong:   s.wrong   + (answerIsCorrect ? 0 : 1),
+                  }));
+
+                  return next;
+                });
               }}
             />
           )}
