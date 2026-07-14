@@ -3,6 +3,7 @@ import {
   createContext,
   useEffect,
   useState,
+  useRef,
   type ReactNode,
 } from 'react';
 import { isLoggedIn, clearSession, apiFetch, SESSION_CLEARED_EVENT, SESSION_SAVED_EVENT } from '../lib/auth';
@@ -48,6 +49,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserState(u);
   };
 
+  // FIX: mount effect, the polling interval/visibility check, and the
+  // session-saved validator could all independently call /me around the
+  // same moment (e.g. right when a closed tab is reopened — mount fires,
+  // visibilitychange fires, and if a session-saved event is also in
+  // flight, that's a third caller). Each one saw the token as expired,
+  // triggered its own refreshTokens() call, and all hit Supabase with
+  // the SAME already-dead token in a tight burst — which is exactly the
+  // "Bad jwt" / "Refresh token already used" storm seen in the Supabase
+  // auth logs, severe enough to trip Supabase's own abuse-detection
+  // block. This shared promise ensures only one /me validation is ever
+  // in flight at a time; every caller (mount, poll, visibility, session-
+  // saved) awaits and reuses the same result instead of firing its own
+  // independent request.
+  const meValidationRef = useRef<Promise<User | null> | null>(null);
+
+  const validateSession = (): Promise<User | null> => {
+    if (meValidationRef.current) return meValidationRef.current;
+
+    meValidationRef.current = (async () => {
+      try {
+        const res = await apiFetch('/api/v1/auth/me');
+        if (res.ok) {
+          const data: User = await res.json();
+          setUser(data);
+          return data;
+        }
+        if (res.status === 401 || res.status === 403) {
+          clearSession();
+          persistUser(null);
+          setUserState(null);
+          window.location.replace('/login?reason=expired');
+        }
+        return null;
+      } catch {
+        // Network error — do NOT clear the session, this is transient.
+        return null;
+      } finally {
+        meValidationRef.current = null;
+      }
+    })();
+
+    return meValidationRef.current;
+  };
+
   // FIX (Bug 1, part A): previously this bailed out early if a cached `user`
   // already existed in localStorage, meaning /me — the only call that checks
   // session revocation — never ran on reload for an already-cached user.
@@ -60,59 +105,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    apiFetch('/api/v1/auth/me')
-      .then(async (res) => {
-        if (res.ok) {
-          const data: User = await res.json();
-          setUser(data);
-        } else {
-          if (res.status === 401 || res.status === 403) {
-            clearSession();
-            persistUser(null);
-            setUserState(null);
-            window.location.replace('/login');
-          }
-        }
-      })
-      .catch(() => {
-        // Network error — do NOT clear the session.
-      })
-      .finally(() => setLoading(false));
+    validateSession().finally(() => setLoading(false));
   }, []);
 
   // FIX (Bug 1, part B): poll /me periodically and on tab focus so a session
   // revoked by a login on another device is caught while this tab stays
   // open, instead of only being caught on next reload or token refresh.
+  // Now routed through validateSession() so it can never fire a duplicate
+  // /me call alongside the mount effect or the session-saved validator.
   useEffect(() => {
     if (!user) return;
 
-    let cancelled = false;
-
-    const check = () => {
-      apiFetch('/api/v1/auth/me')
-        .then((res) => {
-          if (cancelled) return;
-          if (res.status === 401 || res.status === 403) {
-            clearSession();
-            persistUser(null);
-            setUserState(null);
-            window.location.replace('/login');
-          }
-        })
-        .catch(() => {
-          // Network error — don't log the user out on transient failures.
-        });
-    };
-
-    const interval = setInterval(check, 45000);
+    const interval = setInterval(() => {
+      validateSession();
+    }, 45000);
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') check();
+      if (document.visibilityState === 'visible') {
+        validateSession();
+      }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
-      cancelled = true;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
@@ -133,48 +148,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // When a new session is saved (tokens written to localStorage), validate
   // the session with `/api/v1/auth/me` before treating the app as logged-in.
+  // Now routed through the same shared validateSession() as everything
+  // else, so a login-triggered validation can't overlap with a poll or
+  // the mount effect's own check.
   useEffect(() => {
     const onSessionSaved = () => {
-      let cancelled = false;
-
-      const validate = async () => {
-        setLoading(true);
-        try {
-          // Retry a few times with small backoff to account for DB/replica
-          // propagation delays that may briefly make the session invisible.
-          for (let attempt = 0; attempt < 3; attempt++) {
-            try {
-              const res = await apiFetch('/api/v1/auth/me');
-              if (res.ok) {
-                const data: User = await res.json();
-                if (cancelled) return;
-                setUser(data);
-                return;
-              }
-              if (res.status === 401 || res.status === 403) {
-                // Session rejected by backend — clear and force login.
-                clearSession();
-                persistUser(null);
-                setUserState(null);
-                window.location.replace('/login');
-                return;
-              }
-            } catch (e) {
-              // network error — fallthrough to retry
-            }
-
-            // small backoff
-            await new Promise((r) => setTimeout(r, attempt === 0 ? 200 : 500));
-          }
-        } finally {
-          setLoading(false);
-        }
-      };
-
-      validate();
-      return () => {
-        cancelled = true;
-      };
+      setLoading(true);
+      validateSession().finally(() => setLoading(false));
     };
 
     window.addEventListener(SESSION_SAVED_EVENT, onSessionSaved);
