@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { InputGroup } from '../components/ui/input-group';
 import { saveSession, getDeviceId } from '../lib/auth';
 import { useAuth } from '../context/useAuth';
+import { useSearchParams } from 'react-router-dom';
 
 interface LoginFields {
   email: string;
@@ -27,12 +28,16 @@ interface LoginFields {
 export function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { setUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const API_BASE = import.meta.env.VITE_API_URL ?? '';
-  const notice = (location.state as { notice?: string } | null)?.notice ?? null;
+  const expiredNotice = searchParams.get('reason') === 'expired'
+  ? 'Your session expired. Please log in again.'
+  : null;
+const notice = (location.state as { notice?: string } | null)?.notice ?? expiredNotice;
 
   const {
     register,

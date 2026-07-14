@@ -169,7 +169,7 @@ async function refreshTokens(): Promise<string> {
 
       if (res.status === 401 || res.status === 403) {
         clearSession();
-        window.location.replace('/login');
+        window.location.replace('/login?reason=expired');
         throw new Error('Session expired');
       }
 
@@ -248,7 +248,7 @@ export async function apiFetch(
       // If we got here, refresh couldn't recover the session.
       // Ensure the UI is fully reset before returning the 401.
       clearSession();
-      window.location.replace('/login');
+      window.location.replace('/login?reason=expired');
 
       return response;
     }
