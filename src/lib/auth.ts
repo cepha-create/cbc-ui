@@ -151,19 +151,23 @@ async function refreshTokens(): Promise<string> {
     }
 
     if (!res.ok) {
-      // FIX: previously, a 409 (refresh_token_already_used) fell back to
-      // returning whatever was currently in localStorage, on the theory
-      // that a concurrent refresh in another tab must have already
-      // succeeded. In practice this token is almost always the SAME stale
-      // token that triggered the refresh attempt in the first place —
-      // our own refreshPromise dedup already prevents same-tab races, so
-      // a 409 here means the token was consumed with no replacement ever
-      // saved. Returning it caused an infinite 401 -> refresh -> 409 loop
-      // that only ever resolved via a forced logout elsewhere in the app.
-      // Treat 409 the same as an expired/invalid session: clear and force
-      // re-login, so the failure is immediate and recoverable instead of
-      // silently looping.
-      if (res.status === 401 || res.status === 403 || res.status === 409) {
+      let body: any = {};
+      try {
+        body = await res.json();
+      } catch {}
+
+      const currentRefreshToken = localStorage.getItem(KEYS.refresh_token);
+      const currentAccessToken = localStorage.getItem(KEYS.access_token);
+      const isRefreshRace =
+        res.status === 409 ||
+        body?.detail === "refresh_token_already_used" ||
+        body?.error_code === "refresh_token_already_used";
+
+      if (isRefreshRace && currentRefreshToken && currentAccessToken) {
+        return currentAccessToken;
+      }
+
+      if (res.status === 401 || res.status === 403) {
         clearSession();
         window.location.replace('/login');
         throw new Error('Session expired');
