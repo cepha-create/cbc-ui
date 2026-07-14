@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { isLoggedIn, clearSession, apiFetch, SESSION_CLEARED_EVENT } from '../lib/auth';
+import { isLoggedIn, clearSession, apiFetch, SESSION_CLEARED_EVENT, SESSION_SAVED_EVENT } from '../lib/auth';
 
 
 export interface User {
@@ -129,6 +129,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener(SESSION_CLEARED_EVENT, onSessionCleared);
     return () => window.removeEventListener(SESSION_CLEARED_EVENT, onSessionCleared);
+  }, []);
+
+  // When a new session is saved (tokens written to localStorage), validate
+  // the session with `/api/v1/auth/me` before treating the app as logged-in.
+  useEffect(() => {
+    const onSessionSaved = () => {
+      let cancelled = false;
+
+      const validate = async () => {
+        setLoading(true);
+        try {
+          // Retry a few times with small backoff to account for DB/replica
+          // propagation delays that may briefly make the session invisible.
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const res = await apiFetch('/api/v1/auth/me');
+              if (res.ok) {
+                const data: User = await res.json();
+                if (cancelled) return;
+                setUser(data);
+                return;
+              }
+              if (res.status === 401 || res.status === 403) {
+                // Session rejected by backend — clear and force login.
+                clearSession();
+                persistUser(null);
+                setUserState(null);
+                window.location.replace('/login');
+                return;
+              }
+            } catch (e) {
+              // network error — fallthrough to retry
+            }
+
+            // small backoff
+            await new Promise((r) => setTimeout(r, attempt === 0 ? 200 : 500));
+          }
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      validate();
+      return () => {
+        cancelled = true;
+      };
+    };
+
+    window.addEventListener(SESSION_SAVED_EVENT, onSessionSaved);
+    return () => window.removeEventListener(SESSION_SAVED_EVENT, onSessionSaved);
   }, []);
 
   const handleLogout = async () => {

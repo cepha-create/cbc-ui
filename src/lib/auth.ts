@@ -72,11 +72,17 @@ export function saveSession(data: AuthData): void {
   const expiresAt =
     data.expires_at ?? Math.floor(Date.now() / 1000) + (data.expires_in ?? 3600);
   localStorage.setItem(KEYS.expires_at, String(expiresAt));
+  // Notify listeners that a session was saved so the app can validate it
+  // with the backend before treating the UI as logged-in.
+  try {
+    window.dispatchEvent(new Event('auth:session-saved'));
+  } catch {}
 }
 
 // Event name the React app listens for to sync its in-memory auth state
 // the moment tokens are cleared — see AuthContext.tsx.
 export const SESSION_CLEARED_EVENT = 'auth:session-cleared';
+export const SESSION_SAVED_EVENT = 'auth:session-saved';
 
 export function clearSession(): void {
   localStorage.removeItem(KEYS.access_token);
