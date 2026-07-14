@@ -163,11 +163,18 @@ async function refreshTokens(): Promise<string> {
         body?.detail === "refresh_token_already_used" ||
         body?.error_code === "refresh_token_already_used";
 
-      if (isRefreshRace && currentRefreshToken && currentAccessToken) {
+      // FIX: only trust the existing tokens if they're not ALSO about to
+      // expire. Previously this returned currentAccessToken on any 409
+      // as long as *something* was in localStorage, even if that token
+      // was the same stale one that triggered this refresh attempt in
+      // the first place — guaranteeing an immediate re-401. Now we only
+      // treat this as a genuine "another tab already refreshed" race if
+      // the current token still has real time left on it.
+      if (isRefreshRace && currentRefreshToken && currentAccessToken && !isTokenExpiringSoon()) {
         return currentAccessToken;
       }
 
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401 || res.status === 403 || isRefreshRace) {
         clearSession();
         window.location.replace('/login?reason=expired');
         throw new Error('Session expired');
@@ -194,7 +201,18 @@ export async function apiFetch(
   options: RequestInit = {},
 ): Promise<Response> {
   if (isTokenExpiringSoon()) {
-    await refreshTokens();
+    // FIX: this call was previously unguarded — if refreshTokens() threw
+    // (e.g. a genuinely expired/invalid session), the error propagated
+    // uncaught out of apiFetch instead of cleanly redirecting to login.
+    // refreshTokens() already handles clearSession() + redirect
+    // internally for real failures, so on a throw here we just stop
+    // this apiFetch call and return a 401 rather than letting the
+    // error bubble up uncaught.
+    try {
+      await refreshTokens();
+    } catch {
+      return new Response(null, { status: 401 });
+    }
   }
 
   // Don't force a JSON Content-Type when sending FormData — the browser

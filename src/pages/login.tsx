@@ -14,7 +14,7 @@ import {
 } from '@chakra-ui/react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { InputGroup } from '../components/ui/input-group';
 import { saveSession, getDeviceId } from '../lib/auth';
 import { useAuth } from '../context/useAuth';
@@ -35,9 +35,20 @@ export function Login() {
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const API_BASE = import.meta.env.VITE_API_URL ?? '';
   const expiredNotice = searchParams.get('reason') === 'expired'
-  ? 'Your session expired. Please log in again.'
-  : null;
-const notice = (location.state as { notice?: string } | null)?.notice ?? expiredNotice;
+    ? 'Your session expired. Please log in again.'
+    : null;
+  const notice = (location.state as { notice?: string } | null)?.notice ?? expiredNotice;
+
+  // FIX: Supabase auth logs showed two "Login: Login" events firing at the
+  // exact same timestamp for a single login action (likely Enter key +
+  // button click both triggering handleSubmit before isSubmitting could
+  // disable the button). Two near-simultaneous /login calls each revoke
+  // the other's session server-side, leaving the frontend holding a
+  // token pair that Supabase immediately treats as already-superseded —
+  // producing a refresh_token_already_used 409 on the very next refresh.
+  // This ref-based lock guarantees only one login request is ever in
+  // flight, regardless of what triggered the submit.
+  const submittingRef = useRef(false);
 
   const {
     register,
@@ -48,6 +59,9 @@ const notice = (location.state as { notice?: string } | null)?.notice ?? expired
   } = useForm<LoginFields>();
 
   const onSubmit = async (data: LoginFields) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+
     setNeedsVerification(false);
     setResendState('idle');
 
@@ -87,6 +101,8 @@ const notice = (location.state as { notice?: string } | null)?.notice ?? expired
       navigate('/');
     } catch {
       setError('password', { message: 'Network error — please try again' });
+    } finally {
+      submittingRef.current = false;
     }
   };
 
