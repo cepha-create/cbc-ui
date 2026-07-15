@@ -52,7 +52,7 @@ export function Register() {
           // signup, attributed server-side in /register. Trimmed and
           // sent as undefined (not empty string) when blank, so the
           // backend's `if data.referral_code:` check behaves correctly.
-          referral_code: data.referral_code?.trim() || undefined,
+          referral_code: data.referral_code?.trim().toUpperCase() || undefined,
         }),
       });
 
@@ -143,7 +143,7 @@ export function Register() {
               <Field.Label>Teacher referral code (optional)</Field.Label>
               <Input
                 {...register('referral_code')}
-                placeholder="e.g. MRSMWANGI2026"
+                placeholder="e.g. ASDX5"
               />
               <Field.ErrorText>{errors.referral_code?.message}</Field.ErrorText>
             </Field.Root>
