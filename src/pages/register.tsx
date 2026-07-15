@@ -22,6 +22,7 @@ import { useAuth } from '../context/useAuth';
 interface RegisterFields {
   email: string;
   password: string;
+  referral_code?: string;
 }
 
 export function Register() {
@@ -47,6 +48,11 @@ export function Register() {
           email: data.email,
           password: data.password,
           device_id: getDeviceId(),
+          // FEATURE: teacher referral program — optional code entered at
+          // signup, attributed server-side in /register. Trimmed and
+          // sent as undefined (not empty string) when blank, so the
+          // backend's `if data.referral_code:` check behaves correctly.
+          referral_code: data.referral_code?.trim() || undefined,
         }),
       });
 
@@ -131,6 +137,15 @@ export function Register() {
                 />
               </InputGroup>
               <Field.ErrorText>{errors.password?.message}</Field.ErrorText>
+            </Field.Root>
+
+            <Field.Root invalid={!!errors.referral_code}>
+              <Field.Label>Teacher referral code (optional)</Field.Label>
+              <Input
+                {...register('referral_code')}
+                placeholder="e.g. MRSMWANGI2026"
+              />
+              <Field.ErrorText>{errors.referral_code?.message}</Field.ErrorText>
             </Field.Root>
 
             <Button mt={4} colorPalette="blue" loading={isSubmitting} type="submit" w="full">
