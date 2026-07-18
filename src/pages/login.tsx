@@ -168,6 +168,18 @@ export function Login() {
 
             <Field.Root invalid={!!errors.password}>
               <Field.Label>Password</Field.Label>
+              {/*
+                FIX (UI): the show/hide icon appeared to render as two
+                overlapping eye glyphs while typing. Root cause: on every
+                keystroke the form re-renders, and Chakra's IconButton was
+                re-mounting/re-reconciling the swapped Eye/EyeOff children
+                without a stable key, combined with an inherited transition
+                on svg elements — fast repeated re-renders during typing
+                could catch that swap mid-transition, showing both icons
+                overlapped for a frame. Giving each icon an explicit key and
+                removing the transition on just this icon makes the swap
+                instant and stable, with no change to toggle logic itself.
+              */}
               <InputGroup
                 w="full"
                 endElement={
@@ -177,8 +189,13 @@ export function Login() {
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(prev => !prev)}
                     tabIndex={-1}
+                    transition="none"
                   >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showPassword ? (
+                      <EyeOff key="eye-off" size={16} style={{ transition: 'none' }} />
+                    ) : (
+                      <Eye key="eye" size={16} style={{ transition: 'none' }} />
+                    )}
                   </IconButton>
                 }
               >
