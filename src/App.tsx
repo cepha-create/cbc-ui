@@ -65,6 +65,7 @@ function AppContent() {
   const [threadLoading,  setThreadLoading]  = useState(false);
 
   const loadGenerationRef = useRef(0);
+  const skipNextRouteSyncRef = useRef(false);
   const { user, loading } = useAuth();
   
   // Router Hooks
@@ -131,6 +132,10 @@ function AppContent() {
 
   // ── URL Sync 2: Load new thread when URL changes explicitly ──────────────
   useEffect(() => {
+    if (skipNextRouteSyncRef.current) {
+      skipNextRouteSyncRef.current = false;
+      return;
+    }
     if (!routeThreadId) return;
     if (routeThreadId === activeThreadId) return;
     loadThreadById(routeThreadId);
@@ -155,6 +160,7 @@ function AppContent() {
   };
 
   const startNewChat = () => {
+    skipNextRouteSyncRef.current = true;
     loadGenerationRef.current++;
     setActiveThreadId(null);
     setMessages([]);
@@ -343,8 +349,6 @@ function AppContent() {
   if (!isValidPath) {
     return <Navigate to="/" replace />;
   }
-  
-  console.log('RENDER — subject:', subject, 'grade:', grade, 'activeThreadId:', activeThreadId);
 
   return (
     <Flex h="100dvh" w="100vw" overflow="hidden" position="relative">
