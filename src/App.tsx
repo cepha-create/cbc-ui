@@ -162,6 +162,21 @@ function AppContent() {
     navigate('/');
   };
 
+  // ── Grade/Subject change mid-conversation → start a new chat ─────────────
+  const handleGradeChange = (newGrade: string) => {
+    if (messages.length > 0) {
+      startNewChat();
+    }
+    setGrade(newGrade);
+  };
+
+  const handleSubjectChange = (newSubject: string) => {
+    if (messages.length > 0) {
+      startNewChat();
+    }
+    setSubject(newSubject);
+  };
+
   const deleteThread = async (threadId: string) => {
     const { apiFetch } = await import('./lib/auth');
     const res = await apiFetch(`/api/v1/threads/${threadId}`, { method: 'DELETE' });
@@ -343,8 +358,8 @@ function AppContent() {
         <Stack h="full" gap={0}>
           <Box flexShrink={0}>
             <TopSection
-              grade={grade}   setGrade={setGrade}
-              subject={subject} setSubject={setSubject}
+              grade={grade}     setGrade={handleGradeChange}
+              subject={subject} setSubject={handleSubjectChange}
               mode={mode}       setMode={setMode}
             />
           </Box>
