@@ -343,6 +343,8 @@ function AppContent() {
   if (!isValidPath) {
     return <Navigate to="/" replace />;
   }
+  
+  console.log('RENDER — subject:', subject, 'grade:', grade, 'activeThreadId:', activeThreadId);
 
   return (
     <Flex h="100dvh" w="100vw" overflow="hidden" position="relative">
