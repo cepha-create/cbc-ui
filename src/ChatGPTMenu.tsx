@@ -3,10 +3,9 @@ import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '@/components/ui/me
 import { ChevronDown, GraduationCap, BookOpen, Check, CheckSquare } from 'lucide-react';
 
 const CURRICULUM = {
-  'Grade 6': ['Science', 'SST', 'Kiswahili', 'Maths', 'CRE', 'Agriculture', 'Creative-Arts'],
-  'Grade 7': ['English', 'Science', 'SST', 'Kiswahili', 'Pre-Technical', 'Maths', 'CRE', 'Agriculture', 'Creative-Arts'],
+
   'Grade 8': ['English', 'Science', 'SST', 'Kiswahili', 'Pre-Technical', 'Maths', 'CRE'],
-  'Grade 9': ['English', 'Science', 'SST', 'Kiswahili', 'Pre-Technical', 'Maths', 'CRE', 'Agriculture', 'Creative-Arts'],
+  'Grade 9': ['English'],
   
 };
 
